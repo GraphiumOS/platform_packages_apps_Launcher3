@@ -108,6 +108,8 @@ import com.android.launcher3.anim.AlphaUpdateListener;
 import com.android.launcher3.anim.AnimatedFloat;
 import com.android.launcher3.taskbar.TaskbarNavButtonController.TaskbarButton;
 import com.android.launcher3.taskbar.bubbles.BubbleBarController;
+import com.android.launcher3.taskbar.navbutton.NavButtonCompact;
+import com.android.launcher3.taskbar.navbutton.NavButtonOutline;
 import com.android.launcher3.taskbar.navbutton.NavButtonLayoutFactory;
 import com.android.launcher3.taskbar.navbutton.NavButtonLayoutFactory.NavButtonLayoutter;
 import com.android.launcher3.taskbar.navbutton.NearestTouchFrame;
@@ -283,6 +285,10 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
     private final Runnable mAutoDim = () -> mTaskbarTransitions.setAutoDim(true);
 
     private @Nullable SafeCloseable mSettingCacheSafeCloseable;
+
+    /** "Compact navigation buttons" (Graphium > Extra features): re-lays out when it changes. */
+    private @Nullable SafeCloseable mCompactCacheSafeCloseable;
+    private @Nullable SafeCloseable mOutlineCacheSafeCloseable;
 
     private final boolean mIsUserUnlocked;
     private boolean mWasImeDocked = false;
@@ -623,6 +629,28 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
         mSpace.setOnLongClickListener(view ->
                 navButtonController.onButtonLongClick(BUTTON_SPACE, view));
 
+        applyNavIconStyle();
+        mOutlineCacheSafeCloseable = SettingsCache.INSTANCE.get(mContext)
+                .getListenableRef(NavButtonOutline.INSTANCE.getUri()).forEach(
+                        getTaskbarUiThread(), (isEnabled) -> {
+                            applyNavIconStyle();
+                            getLayoutterForCurrentState().layoutButtons(
+                                    mContext,
+                                    isA11yButtonPersistent(),
+                                    isA11yButtonVisible(),
+                                    isMoreOptionsButtonVisible());
+                            return null;
+                        });
+        mCompactCacheSafeCloseable = SettingsCache.INSTANCE.get(mContext)
+                .getListenableRef(NavButtonCompact.INSTANCE.getUri()).forEach(
+                        getTaskbarUiThread(), (isEnabled) -> {
+                            getLayoutterForCurrentState().layoutButtons(
+                                    mContext,
+                                    isA11yButtonPersistent(),
+                                    isA11yButtonVisible(),
+                                    isMoreOptionsButtonVisible());
+                            return null;
+                        });
         mSettingCacheSafeCloseable = SettingsCache.INSTANCE.get(mContext)
                 .getListenableRef(mButtonOrderChangedUri).forEach(
                         getTaskbarUiThread(), (isEnabled) -> {
@@ -633,6 +661,23 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
                                     isMoreOptionsButtonVisible());
                             return null;
                         });
+    }
+
+    /** Outlined or the stock filled back, home and recents icons; kids mode sets its own. */
+    private void applyNavIconStyle() {
+        final boolean outline = NavButtonOutline.INSTANCE.isEnabled(mContext);
+        if (mBackButton != null) {
+            mBackButton.setImageResource(outline
+                    ? R.drawable.ic_sysbar_back_outline : R.drawable.ic_sysbar_back);
+        }
+        if (mHomeButton != null) {
+            mHomeButton.setImageResource(outline
+                    ? R.drawable.ic_sysbar_home_outline : R.drawable.ic_sysbar_home);
+        }
+        if (mRecentsButton != null) {
+            mRecentsButton.setImageResource(outline
+                    ? R.drawable.ic_sysbar_recent_outline : R.drawable.ic_sysbar_recent);
+        }
     }
 
     private void notifyRecentsButtonPosition() {
@@ -1339,6 +1384,14 @@ public class NavbarButtonsViewController implements TaskbarControllers.LoggableT
         if (mFloatingRotationButton != null) {
             mFloatingRotationButton.hide();
             mFloatingRotationButton = null;
+        }
+        if (mOutlineCacheSafeCloseable != null) {
+            mOutlineCacheSafeCloseable.close();
+            mOutlineCacheSafeCloseable = null;
+        }
+        if (mCompactCacheSafeCloseable != null) {
+            mCompactCacheSafeCloseable.close();
+            mCompactCacheSafeCloseable = null;
         }
         if (mSettingCacheSafeCloseable != null) {
             mSettingCacheSafeCloseable.close();

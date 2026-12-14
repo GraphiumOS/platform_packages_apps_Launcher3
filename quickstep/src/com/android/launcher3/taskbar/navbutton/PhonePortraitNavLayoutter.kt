@@ -89,8 +89,15 @@ class PhonePortraitNavLayoutter(
         navButtonContainer.gravity = Gravity.CENTER
 
         // Add the spaces in between the nav buttons
+        val compact = NavButtonCompact.isEnabled(navButtonContainer.context)
+        // Compact: the side buttons are as wide as home and sit close to it.
+        val sideWidth = if (compact) homeButtonWidth.toFloat() else sideButtonWidth
         val spaceInBetween =
-            (navButtonContainerWidth - homeButtonWidth - sideButtonWidth * 2) / 2.0f
+            if (compact) {
+                homeButtonWidth * 0.5f
+            } else {
+                (navButtonContainerWidth - homeButtonWidth - sideButtonWidth * 2) / 2.0f
+            }
         for (i in 0 until navButtonContainer.childCount) {
             val navButton = navButtonContainer.getChildAt(i)
             val buttonLayoutParams = navButton.layoutParams as LinearLayout.LayoutParams
@@ -99,12 +106,12 @@ class PhonePortraitNavLayoutter(
                 0 -> {
                     // First button
                     buttonLayoutParams.marginEnd = margin
-                    buttonLayoutParams.width = sideButtonWidth.toInt()
+                    buttonLayoutParams.width = sideWidth.toInt()
                 }
                 navButtonContainer.childCount - 1 -> {
                     // Last button
                     buttonLayoutParams.marginStart = margin
-                    buttonLayoutParams.width = sideButtonWidth.toInt()
+                    buttonLayoutParams.width = sideWidth.toInt()
                 }
                 else -> {
                     // other buttons
