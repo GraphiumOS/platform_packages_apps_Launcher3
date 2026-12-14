@@ -138,6 +138,7 @@
     <dimen name="overview_actions_button_radius">28dp</dimen>
     <dimen name="overview_actions_button_vertical_padding">10dp</dimen>
     <dimen name="overview_actions_button_horizontal_padding">16dp</dimen>
+    <dimen name="overview_ram_usage_slot_height">24dp</dimen>
 
     <!-- These speeds are in dp/s -->
     <dimen name="max_task_dismiss_drag_velocity">2.25dp</dimen>

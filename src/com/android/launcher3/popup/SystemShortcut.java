@@ -366,6 +366,64 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
         }
     }
 
+    /**
+     * "Close app" in the recents menu: ends the background processes of the app, switched on in
+     * Graphium > Extra features. Needs only the normal KILL_BACKGROUND_PROCESSES permission.
+     */
+    public static class KillApp<T extends ActivityContext> extends SystemShortcut<T> {
+        private final String mPackage;
+
+        private static final long KILL_DELAY_MS = 600;
+        @Nullable private final Runnable mRemoveTask;
+
+        private KillApp(T target, ItemInfo itemInfo, View originalView, String pkg,
+                @Nullable Runnable removeTask) {
+            super(R.drawable.ic_remove_no_shadow, R.string.kill_app_label, target, itemInfo,
+                    originalView);
+            mPackage = pkg;
+            mRemoveTask = removeTask;
+        }
+
+        /**
+         * @param fallbackPackage used when the item carries no target package, as for tasks.
+         * @param removeTask removes the app's task from recents first: Android does not end the
+         *     processes of an app that is still in recents.
+         */
+        @Nullable
+        public static <T extends ActivityContext> KillApp<T> maybeGet(T target, ItemInfo itemInfo,
+                View originalView, @Nullable String fallbackPackage,
+                @Nullable Runnable removeTask) {
+            String pkg = itemInfo.getTargetPackage();
+            if (pkg == null) {
+                pkg = fallbackPackage;
+            }
+            if (pkg == null
+                    || !android.ext.settings.ExtSettings.RECENTS_KILL_APP.get(target.asContext())) {
+                return null;
+            }
+            return new KillApp<>(target, itemInfo, originalView, pkg, removeTask);
+        }
+
+        @Override
+        public void onClick(View v) {
+            dismissTaskMenuView();
+            Context context = v.getContext();
+            android.app.ActivityManager am =
+                    context.getSystemService(android.app.ActivityManager.class);
+            if (am == null) {
+                return;
+            }
+            if (mRemoveTask != null) {
+                mRemoveTask.run();
+            }
+            // Removing the task is asynchronous; the processes can be ended once it is gone.
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                    () -> am.killBackgroundProcesses(mPackage), KILL_DELAY_MS);
+            android.widget.Toast.makeText(context, R.string.kill_app_done,
+                    android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+
     public static final Factory<BaseActivity> CONTACT_SCOPES = ContactScopes::maybeGet;
 
     public static class ContactScopes<T extends ActivityContext> extends ScopesShortcut<T> {
@@ -600,7 +658,7 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
         @Nullable
         public SystemShortcut<T> getShortcut(T context, ItemInfo itemInfo,
                 @NonNull View originalView) {
-            if (originalView == null) {
+            if (originalView == null || itemInfo == null) {
                 return null;
             }
 

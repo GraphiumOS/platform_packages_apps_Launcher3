@@ -387,6 +387,15 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
 
         @JvmField val SELECT_TIP_SEEN = backedUpItem("launcher.select_tip_seen", false)
 
+        // GraphiumOS: Dock redesign & futuristic customization preferences
+        @JvmField val DOCK_WRAPPER_ENABLED = backedUpItem("pref_dock_wrapper_enabled", true)
+        @JvmField val DOCK_BORDER_ENABLED = backedUpItem("pref_dock_border_enabled", true)
+        @JvmField val DOCK_ANIMATION_ENABLED = backedUpItem("pref_dock_animation_enabled", true)
+        @JvmField val DOCK_STYLE = backedUpItem("pref_dock_style", 0)
+        @JvmField val DOCK_CORNER_RADIUS_DP = backedUpItem("pref_dock_corner_radius_dp", 28)
+        @JvmField val DOCK_OPACITY_PERCENT = backedUpItem("pref_dock_opacity_percent", 72)
+        @JvmField val DOCK_BORDER_WIDTH_LEVEL = backedUpItem("pref_dock_border_width_level", 1)
+
         @JvmStatic
         fun <T> backedUpItem(
             sharedPrefKey: String,

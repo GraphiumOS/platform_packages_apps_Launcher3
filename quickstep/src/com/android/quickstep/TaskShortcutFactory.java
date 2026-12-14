@@ -133,6 +133,27 @@ public interface TaskShortcutFactory {
         }
     };
 
+    TaskShortcutFactory KILL_APP = new TaskShortcutFactory() {
+        @Nullable
+        @Override
+        public List<SystemShortcut> getShortcuts(RecentsViewContainer container,
+                                                 TaskContainer taskContainer) {
+            var s = SystemShortcut.KillApp.maybeGet(container, taskContainer.getItemInfo(),
+                    taskContainer.getTaskView(), taskContainer.getTask().key.getPackageName(),
+                    () -> ActivityManagerWrapper.getInstance().removeTask(
+                            taskContainer.getTask().key.id));
+            if (s == null) {
+                return null;
+            }
+            return Collections.singletonList(s);
+        }
+
+        @Override
+        public boolean showForGroupedTask() {
+            return true;
+        }
+    };
+
     TaskShortcutFactory CONTACT_SCOPES = new TaskShortcutFactory() {
         @Nullable
         @Override

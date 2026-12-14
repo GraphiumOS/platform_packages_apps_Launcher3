@@ -1038,6 +1038,7 @@ public abstract class RecentsView<
         // OverviewActionsView related.
         mIs3PLauncher = !mOverviewComponentObserver.isHomeAndOverviewSame();
         mActionsView = actionsView;
+        mActionsView.setClearAllClickListener(this::dismissAllTasks);
         mActionsView.updateHiddenFlags(HIDDEN_NO_TASKS, !hasTaskViews());
 
         // RecentsViewContainer provided dependencies.
@@ -2696,6 +2697,9 @@ public abstract class RecentsView<
         } else {
             Log.d(TAG, "reloadIfNeeded - task list still valid: " + mAppliedTaskListChangeId);
         }
+        if (mActionsView != null) {
+            mActionsView.refreshRamUsage();
+        }
     }
 
     private void setActiveGestureGroupedTaskInfo(GroupedTaskInfo groupedTaskInfo) {
@@ -3520,6 +3524,9 @@ public abstract class RecentsView<
     protected void onDismissAnimationEnds() {
         AccessibilityManagerCompat.sendTestProtocolEventToTest(getContext(),
                 DISMISS_ANIMATION_ENDS_MESSAGE);
+        if (mActionsView != null) {
+            mActionsView.refreshRamUsage();
+        }
     }
 
     protected boolean snapToPageRelative(int delta, boolean cycle,
@@ -3618,9 +3625,14 @@ public abstract class RecentsView<
 
     @SuppressWarnings("unused")
     private void dismissAllTasks(View view) {
+        if (!hasTaskViews()) {
+            return;
+        }
         InteractionJankMonitorWrapper.begin(this, Cuj.CUJ_LAUNCHER_OVERVIEW_CLEAR_ALL);
-        mDismissUtils.dismissAllTasks();
-        mContainer.getStatsLogManager().logger().log(LAUNCHER_TASK_CLEAR_ALL);
+        switchToScreenshot(() -> {
+            mDismissUtils.dismissAllTasks();
+            mContainer.getStatsLogManager().logger().log(LAUNCHER_TASK_CLEAR_ALL);
+        });
     }
 
     private void createDesk() {

@@ -232,7 +232,17 @@ public class QuickstepModelDelegate extends ModelDelegate {
     @Override
     public void validateData() {
         super.validateData();
-        mAllPredictionAppsState.requestPredictionUpdate();
+        refreshRecentApps();
+    }
+
+    /**
+     * Shows the apps opened most recently in the first row of the app drawer (the row the app
+     * prediction service would fill).
+     */
+    public void refreshRecentApps() {
+        if (!mActive) return;
+        mModel.enqueueModelUpdateTask(new PredictionUpdateTask(mAllPredictionAppsState,
+                RecentAppsStore.targets(mContext, mIDP.numDatabaseAllAppsColumns)));
     }
 
     @WorkerThread
@@ -263,13 +273,9 @@ public class QuickstepModelDelegate extends ModelDelegate {
             return;
         }
 
-        mAllPredictionAppsState.registerPredictor(mContext,
-                new AppPredictionContext.Builder(mContext)
-                    .setUiSurface("home")
-                    .setPredictedTargetCount(mIDP.numDatabaseAllAppsColumns)
-                    .build(),
-                mModel,
-                PredictionUpdateTask::new);
+        // The first row of the app drawer shows the recently opened apps, not the service's
+        // predictions (see refreshRecentApps()).
+        refreshRecentApps();
 
 
         // TODO: get bundle

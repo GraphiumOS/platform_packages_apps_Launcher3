@@ -164,6 +164,7 @@ public class TaskbarPopupController implements TaskbarControllers.LoggableTaskba
         shortcuts.add(PAUSE_APP);
         shortcuts.add(WIDGETS);
         shortcuts.add(ADD_TO_HOME_SCREEN);
+        shortcuts.add(castFactory(SystemShortcut.UNINSTALL_APP));
         LauncherComponentProvider.get(mContext).getTaskbarPopupShortcutFactoryProvider()
                 .getSupportedShortcuts().forEach(f -> shortcuts.add(castFactory(f)));
         if (Flags.enableDesktopAllAppsUninstall()) {

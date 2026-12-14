@@ -401,7 +401,7 @@ object WorkspaceLongPressOptions {
      * Event handler for the wallpaper picker button that appears after a long press on the home
      * screen.
      */
-    private fun startWallpaperPicker(ac: ActivityContext, v: View) {
+    internal fun startWallpaperPicker(ac: ActivityContext, v: View) {
         val launcher = ac as? Launcher ?: return
         if (!Utilities.isWallpaperAllowed(launcher)) {
             val message =

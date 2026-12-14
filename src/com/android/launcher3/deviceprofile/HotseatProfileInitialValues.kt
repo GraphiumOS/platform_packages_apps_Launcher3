@@ -149,8 +149,18 @@ data class HotseatProfileInitialValues(
             val hotseatBarBottomSpace: Int = responsiveHotseatSpec.edgePadding
 
             var barBottomSpacePx = 0
-            // Have a little space between the inset and the QSB
-            if (deviceProperties.insets.bottom + minQsbMargin > hotseatBarBottomSpace) {
+            if (qsbHeight == 0 && !isVerticalBarLayout) {
+                // No QSB below dock: keep the dock tight right above the gesture pill (or nav bar).
+                qsbSpace = 0
+                val navClearance =
+                    if (deviceProperties.deviceConfiguration.isGestureMode) {
+                        deviceProperties.insets.bottom
+                    } else {
+                        deviceProperties.insets.bottom +
+                            Math.round(10f * res.displayMetrics.density)
+                    }
+                barBottomSpacePx = max(hotseatBarBottomSpace, navClearance)
+            } else if (deviceProperties.insets.bottom + minQsbMargin > hotseatBarBottomSpace) {
                 val availableSpace: Int =
                     qsbSpace - (deviceProperties.insets.bottom - hotseatBarBottomSpace)
 

@@ -145,6 +145,14 @@ public class AppsSearchContainerLayout extends ExtendedEditText
         int iconPadding = cellWidth - iconVisibleSize;
 
         int myWidth = rowWidth - iconPadding + getPaddingLeft() + getPaddingRight();
+        View settingsBtn = mAppsView != null ? mAppsView.getAdditionalSettingsButton() : null;
+        if (settingsBtn != null && settingsBtn.getVisibility() != View.GONE) {
+            int btnSize = getResources().getDimensionPixelSize(
+                    R.dimen.all_apps_settings_button_size);
+            int btnGap = getResources().getDimensionPixelSize(
+                    R.dimen.all_apps_settings_button_gap);
+            myWidth = Math.max(myWidth - btnSize - btnGap, myWidth / 2);
+        }
         super.onMeasure(makeMeasureSpec(myWidth, EXACTLY), heightMeasureSpec);
     }
 
@@ -156,9 +164,25 @@ public class AppsSearchContainerLayout extends ExtendedEditText
         View parent = (View) getParent();
         int availableWidth = parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight();
         int myWidth = right - left;
-        int expectedLeft = parent.getPaddingLeft() + (availableWidth - myWidth) / 2;
-        int shift = expectedLeft - left;
-        setTranslationX(shift);
+        View settingsBtn = mAppsView != null ? mAppsView.getAdditionalSettingsButton() : null;
+        if (settingsBtn != null && settingsBtn.getVisibility() != View.GONE) {
+            int btnSize = getResources().getDimensionPixelSize(
+                    R.dimen.all_apps_settings_button_size);
+            int btnGap = getResources().getDimensionPixelSize(
+                    R.dimen.all_apps_settings_button_gap);
+            int totalRowWidth = myWidth + btnGap + btnSize;
+            int rowLeft = parent.getPaddingLeft() + (availableWidth - totalRowWidth) / 2;
+            boolean isRtl = Utilities.isRtl(getResources());
+            int expectedSearchLeft = isRtl ? rowLeft + btnSize + btnGap : rowLeft;
+            int expectedBtnLeft = isRtl ? rowLeft : rowLeft + myWidth + btnGap;
+            setTranslationX(expectedSearchLeft - left);
+            settingsBtn.setTranslationX(expectedBtnLeft - parent.getPaddingLeft());
+            settingsBtn.setTranslationY(mContentOverlap);
+        } else {
+            int expectedLeft = parent.getPaddingLeft() + (availableWidth - myWidth) / 2;
+            int shift = expectedLeft - left;
+            setTranslationX(shift);
+        }
 
         offsetTopAndBottom(mContentOverlap);
     }

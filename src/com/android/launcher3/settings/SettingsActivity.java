@@ -311,6 +311,12 @@ public class SettingsActivity extends FragmentActivity
         protected boolean initPreference(Preference preference) {
             LauncherDisplayInfo info = DisplayController.INSTANCE.get(getContext()).getInfo();
             switch (preference.getKey()) {
+                case "pref_additional_settings":
+                    preference.setOnPreferenceClickListener(pref -> {
+                        startActivity(new Intent(getContext(), AdditionalSettingsActivity.class));
+                        return true;
+                    });
+                    return true;
                 case NOTIFICATION_DOTS_PREFERENCE_KEY:
                     return getContext().getResources()
                             .getBoolean(R.bool.config_notification_dots_enabled);

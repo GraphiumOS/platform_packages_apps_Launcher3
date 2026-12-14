@@ -32,6 +32,7 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.Resources;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -53,6 +54,8 @@ import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.view.WindowInsets;
 import android.widget.Button;
+import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.RelativeLayout;
 
 import androidx.annotation.NonNull;
@@ -76,6 +79,7 @@ import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
 import com.android.launcher3.allapps.search.AllAppsSearchUiDelegate;
+import com.android.launcher3.settings.AdditionalSettingsActivity;
 import com.android.launcher3.allapps.search.FloatingSearchInputView;
 import com.android.launcher3.allapps.search.SearchAdapterProvider;
 import com.android.launcher3.allapps.search.SearchSessionManager;
@@ -164,6 +168,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      * View that defines the search box. Result is rendered inside {@link #mSearchRecyclerView}.
      */
     protected @NonNull View mSearchContainer;
+    @Nullable
+    protected ImageButton mAdditionalSettingsButton;
     protected SearchUiManager mSearchUiManager;
     protected boolean mUsingTabs;
     protected RecyclerViewFastScroller mTouchHandler;
@@ -316,8 +322,40 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             // focused by default. It's added to end of the children list, so it needs to be
             // explicitly marked as focused by default.
             mSearchContainer.setFocusedByDefault(true);
+            mAdditionalSettingsButton = createAdditionalSettingsButton();
+            addView(mAdditionalSettingsButton);
         }
         mSearchUiManager = (SearchUiManager) mSearchContainer;
+    }
+
+    private ImageButton createAdditionalSettingsButton() {
+        int btnSize = getResources().getDimensionPixelSize(R.dimen.all_apps_settings_button_size);
+        int fieldHeight = getResources().getDimensionPixelSize(
+                R.dimen.all_apps_search_bar_field_height);
+        ImageButton button = new ImageButton(getContext());
+        button.setId(R.id.all_apps_settings_button);
+        button.setImageResource(R.drawable.ic_additional_settings);
+        button.setBackgroundResource(R.drawable.bg_all_apps_settings_button);
+        button.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        button.setContentDescription(getContext().getString(R.string.additional_settings_title));
+        button.setTooltipText(getContext().getString(R.string.additional_settings_title));
+        RelativeLayout.LayoutParams lp = new RelativeLayout.LayoutParams(btnSize, btnSize);
+        lp.addRule(RelativeLayout.ALIGN_TOP, R.id.search_container_all_apps);
+        lp.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
+        lp.topMargin = Math.max(0, (fieldHeight - btnSize) / 2);
+        button.setLayoutParams(lp);
+        button.setOnClickListener(v -> {
+            Intent intent = new Intent(getContext(), AdditionalSettingsActivity.class);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+        });
+        return button;
+    }
+
+    /** Returns the additional settings icon button displayed alongside the All Apps search bar. */
+    @Nullable
+    public ImageButton getAdditionalSettingsButton() {
+        return mAdditionalSettingsButton;
     }
 
     public List<AllAppsRow> getAdditionalHeaderRows() {

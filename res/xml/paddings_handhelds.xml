@@ -21,10 +21,10 @@
     <device-padding
         launcher:maxEmptySpace="9999dp">
         <workspaceTopPadding
-            launcher:a="0.48"
+            launcher:a="0.66"
             launcher:b="0"/>
         <workspaceBottomPadding
-            launcher:a="0.52"
+            launcher:a="0.34"
             launcher:b="0"/>
         <hotseatBottomPadding
             launcher:a="0"

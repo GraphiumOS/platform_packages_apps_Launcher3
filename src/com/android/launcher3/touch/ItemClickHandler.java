@@ -431,6 +431,10 @@ public class ItemClickHandler {
             // Preload the icon to reduce latency b/w swapping the floating view with the original.
             FloatingIconView.fetchIcon(launcher, v, item, true /* isOpening */);
         }
+        if (item.container == LauncherSettings.Favorites.CONTAINER_HOTSEAT
+                && launcher.getHotseat() != null) {
+            launcher.getHotseat().animateAppLaunch(v);
+        }
         launcher.startActivitySafely(v, intent, item);
     }
 

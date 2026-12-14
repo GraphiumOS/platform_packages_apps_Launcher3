@@ -16,9 +16,16 @@
 
 package com.android.quickstep.views;
 
+import android.app.ActivityManager;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.database.ContentObserver;
+import android.ext.settings.ExtSettings;
 import android.graphics.Rect;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.text.format.Formatter;
 import android.util.AttributeSet;
 import android.util.Log;
 import android.view.KeyEvent;
@@ -26,6 +33,7 @@ import android.view.View;
 import android.view.View.OnClickListener;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.Nullable;
@@ -33,6 +41,7 @@ import androidx.annotation.Nullable;
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.Insettable;
 import com.android.launcher3.R;
+import com.android.launcher3.anim.AlphaUpdateListener;
 import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.util.MultiPropertyFactory;
 import com.android.launcher3.util.MultiValueAlpha;
@@ -126,6 +135,19 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
 
     /** Container for the action buttons below a focused, non-split Overview tile. */
     protected LinearLayout mActionButtons;
+    @Nullable
+    private View mClearAllButton;
+    @Nullable
+    private TextView mRamUsageView;
+    private boolean mRamUsageEnabled;
+    private float mLastActionAlpha = 1f;
+    private final ContentObserver mRamUsageSettingObserver =
+            new ContentObserver(new Handler(Looper.getMainLooper())) {
+                @Override
+                public void onChange(boolean selfChange) {
+                    updateRamUsageEnabled();
+                }
+            };
 
     @ActionsHiddenFlags
     private int mHiddenFlags;
@@ -135,6 +157,8 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
 
     @Nullable
     protected T mCallbacks;
+    @Nullable
+    private OnClickListener mClearAllClickListener;
 
     @Nullable
     protected DeviceProfile mDp;
@@ -160,8 +184,20 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         // These will take up the same space on the screen and alternate visibility as needed.
         // Currently, the only grouped task action is "save app pairs".
         mActionButtons = findViewById(R.id.action_buttons);
-        // Initialize a list to hold alphas for mActionButtons and any group action buttons.
-        mMultiValueAlpha = new MultiValueAlpha(mActionButtons, NUM_ALPHAS);
+        mRamUsageView = findViewById(R.id.overview_ram_usage);
+        if (mRamUsageView != null) {
+            mRamUsageView.setAlpha(0f);
+            mRamUsageView.setVisibility(View.GONE);
+        }
+        // Initialize a list to hold alphas for mActionButtons and sync RAM usage alpha.
+        mMultiValueAlpha = new MultiValueAlpha(mActionButtons, NUM_ALPHAS) {
+            @Override
+            protected void apply(float value) {
+                super.apply(value);
+                mLastActionAlpha = value;
+                updateRamUsageVisibility();
+            }
+        };
         mMultiValueAlpha.setUpdateVisibility(true);
 
         // The screenshot button is implemented as a Button in launcher3 and NexusLauncher, but is
@@ -169,6 +205,10 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         // casting this.
         View screenshotButton = findViewById(R.id.action_screenshot);
         screenshotButton.setOnClickListener(this);
+        mClearAllButton = findViewById(R.id.action_clear_all);
+        if (mClearAllButton != null) {
+            mClearAllButton.setOnClickListener(this);
+        }
     }
 
     /**
@@ -180,12 +220,25 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         mCallbacks = callbacks;
     }
 
+    /**
+     * Set listener for taps on the "Clear all" action button.
+     */
+    public void setClearAllClickListener(@Nullable OnClickListener listener) {
+        mClearAllClickListener = listener;
+    }
+
     @Override
     public void onClick(View view) {
+        int id = view.getId();
+        if (id == R.id.action_clear_all) {
+            if (mClearAllClickListener != null) {
+                mClearAllClickListener.onClick(view);
+            }
+            return;
+        }
         if (mCallbacks == null) {
             return;
         }
-        int id = view.getId();
         if (id == R.id.action_screenshot) {
             mCallbacks.onScreenshot();
         }
@@ -204,6 +257,66 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         updatePadding();
     }
 
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (mRamUsageView != null) {
+            getContext().getContentResolver().registerContentObserver(
+                    Settings.Secure.getUriFor(Settings.Secure.RECENTS_RAM_USAGE),
+                    false,
+                    mRamUsageSettingObserver);
+            updateRamUsageEnabled();
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        if (mRamUsageView != null) {
+            getContext().getContentResolver().unregisterContentObserver(mRamUsageSettingObserver);
+        }
+    }
+
+    private void updateRamUsageVisibility() {
+        if (mRamUsageView == null) {
+            return;
+        }
+        mRamUsageView.setAlpha(mRamUsageEnabled ? mLastActionAlpha : 0f);
+        AlphaUpdateListener.updateVisibility(mRamUsageView, View.GONE);
+    }
+
+    private void updateRamUsageEnabled() {
+        boolean enabled = ExtSettings.RECENTS_RAM_USAGE.get(getContext());
+        mRamUsageEnabled = enabled;
+        updateRamUsageVisibility();
+        if (enabled) {
+            refreshRamUsage();
+        }
+        updateVerticalMargin(DisplayController.getNavigationMode(getContext()));
+    }
+
+    /** Refreshes the displayed RAM usage when the indicator is enabled. */
+    public void refreshRamUsage() {
+        if (!mRamUsageEnabled || mRamUsageView == null) {
+            return;
+        }
+        Context context = getContext();
+        ActivityManager am = context.getSystemService(ActivityManager.class);
+        if (am == null) {
+            return;
+        }
+        ActivityManager.MemoryInfo memInfo = new ActivityManager.MemoryInfo();
+        am.getMemoryInfo(memInfo);
+        long totalMem = memInfo.totalMem;
+        if (totalMem <= 0) {
+            return;
+        }
+        long usedMem = Math.max(0L, totalMem - memInfo.availMem);
+        String used = Formatter.formatShortFileSize(context, usedMem);
+        String total = Formatter.formatShortFileSize(context, totalMem);
+        mRamUsageView.setText(context.getString(R.string.recents_ram_usage, used, total));
+    }
+
     public void updateHiddenFlags(@ActionsHiddenFlags int visibilityFlags, boolean enable) {
         if (enable) {
             mHiddenFlags |= visibilityFlags;
@@ -212,6 +325,9 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         }
         boolean isHidden = mHiddenFlags != 0;
         mMultiValueAlpha.get(INDEX_HIDDEN_FLAGS_ALPHA).setValue(isHidden ? 0 : 1);
+        if (!isHidden) {
+            refreshRamUsage();
+        }
     }
 
     /**
@@ -230,6 +346,9 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
         }
         boolean isEnabled = (mDisabledFlags & ~DISABLED_ROTATED) == 0;
         LayoutUtils.setViewEnabled(this, isEnabled);
+        if (mClearAllButton != null && (mDisabledFlags & DISABLED_SCROLLING) == 0) {
+            mClearAllButton.setEnabled(true);
+        }
     }
 
     /**
@@ -283,6 +402,16 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
     /** Updates vertical margins for different navigation mode or configuration changes. */
     public void updateVerticalMargin(NavigationMode mode) {
         updateActionBarPosition(mActionButtons);
+        updateRamUsagePosition();
+    }
+
+    private int getEffectiveActionBottomMargin() {
+        int bottomMargin = getBottomMargin();
+        if (!mRamUsageEnabled || mRamUsageView == null || mDp == null) {
+            return bottomMargin;
+        }
+        int ramSlotPx = getResources().getDimensionPixelSize(R.dimen.overview_ram_usage_slot_height);
+        return Math.max(bottomMargin, mInsets.bottom + ramSlotPx);
     }
 
     /** Positions actions buttons according to device settings and insets. */
@@ -291,10 +420,29 @@ public class OverviewActionsView<T extends OverlayUICallbacks> extends FrameLayo
             return;
         }
 
+        int baseBottom = getBottomMargin();
+        int effectiveBottom = getEffectiveActionBottomMargin();
+        int extraLift = Math.max(0, effectiveBottom - baseBottom);
+        int topMargin = Math.max(0, mDp.getOverviewProfile().getActionsTopMarginPx() - extraLift);
+
         LayoutParams actionParams = (LayoutParams) actionBar.getLayoutParams();
         actionParams.setMargins(
-                actionParams.leftMargin, mDp.getOverviewProfile().getActionsTopMarginPx(),
-                actionParams.rightMargin, getBottomMargin());
+                actionParams.leftMargin, topMargin,
+                actionParams.rightMargin, effectiveBottom);
+        actionBar.setLayoutParams(actionParams);
+    }
+
+    private void updateRamUsagePosition() {
+        if (mRamUsageView == null || mDp == null) {
+            return;
+        }
+        int ramSlotPx = getResources().getDimensionPixelSize(R.dimen.overview_ram_usage_slot_height);
+        int ramBottom = Math.max(mInsets.bottom, getEffectiveActionBottomMargin() - ramSlotPx);
+        LayoutParams ramParams = (LayoutParams) mRamUsageView.getLayoutParams();
+        ramParams.setMargins(
+                ramParams.leftMargin, 0,
+                ramParams.rightMargin, ramBottom);
+        mRamUsageView.setLayoutParams(ramParams);
     }
 
     public void updateOrientationState(RecentsOrientedState orientedState) {

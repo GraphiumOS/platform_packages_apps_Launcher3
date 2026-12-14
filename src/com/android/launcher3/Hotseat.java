@@ -29,6 +29,7 @@ import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.util.AttributeSet;
 import android.view.Gravity;
@@ -105,6 +106,7 @@ public class Hotseat extends CellLayout implements Insettable {
     private final MultiPropertyFactory mIconsTranslationXFactory;
 
     private final View mQsb;
+    private final HotseatDockHelper mDockHelper;
 
     public Hotseat(Context context) {
         this(context, null);
@@ -130,6 +132,42 @@ public class Hotseat extends CellLayout implements Insettable {
                 VIEW_TRANSLATE_X, ICONS_TRANSLATION_X_CHANNELS_COUNT, Float::sum);
         mQsbAlphaChannels = new MultiValueAlpha(mQsb, ALPHA_CHANNEL_CHANNELS_COUNT);
         mQsbAlphaChannels.setUpdateVisibility(true);
+        setClipChildren(false);
+        setClipToPadding(false);
+        mDockHelper = new HotseatDockHelper(this);
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        mDockHelper.onAttachedToWindow();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        mDockHelper.onDetachedFromWindow();
+        super.onDetachedFromWindow();
+    }
+
+    @Override
+    protected void dispatchDraw(Canvas canvas) {
+        mDockHelper.drawDockBackground(canvas);
+        super.dispatchDraw(canvas);
+    }
+
+    /** Plays tactile launch animation when an app is opened from the dock. */
+    public void animateAppLaunch(@Nullable View launchedView) {
+        mDockHelper.animateAppLaunch(launchedView);
+    }
+
+    /** Refreshes dock customization and runs return animation when closing back to home. */
+    public void onLauncherResumed() {
+        mDockHelper.onLauncherResumed();
+    }
+
+    /** Whether either the dock wrapper or dock border is currently active. */
+    public boolean isDockWrapperOrBorderEnabled() {
+        return mDockHelper.isWrapperOrBorderEnabled();
     }
 
     /** Provides translation X for hotseat icons for the channel. */
@@ -294,9 +332,14 @@ public class Hotseat extends CellLayout implements Insettable {
 
             // Since QSB is laid out relative to bottom, it expects a certain amount of available
             // space in its parent (hotseat). If hotseatBarSizePx is less than that, we let it go
-            // beyond and offset the content accordingly.
+            // beyond and offset the content accordingly. Also reserve top headroom for the
+            // floating dock background/border/glow so QuickstepTransitionManager's
+            // LAYER_TYPE_HARDWARE offscreen layer never clips the upper part of the dock during
+            // app open/close animations.
             int totalHeightForQsb = grid.getQsbOffsetY() + grid.getHotseatProfile().getQsbHeight();
-            topOverlap = Math.max(0, totalHeightForQsb - grid.getHotseatProfile().getBarSizePx());
+            int qsbTopOverlap = Math.max(0, totalHeightForQsb - grid.getHotseatProfile().getBarSizePx());
+            int dockTopHeadroom = mDockHelper.getRequiredTopHeadroomPx();
+            topOverlap = Math.max(qsbTopOverlap, dockTopHeadroom);
             lp.height = grid.getHotseatProfile().getBarSizePx() + topOverlap;
         }
 

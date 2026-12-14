@@ -6,8 +6,8 @@
         <hotseatSpec
             launcher:dimensionType="height"
             launcher:maxAvailableSize="9999.0dp" >
-            <hotseatQsbSpace launcher:fixedSize="24.0dp" />
-            <edgePadding launcher:fixedSize="48.0dp" />
+            <hotseatQsbSpace launcher:fixedSize="0.0dp" />
+            <edgePadding launcher:fixedSize="12.0dp" />
         </hotseatSpec>
     </specs>
     <specs

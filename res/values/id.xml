@@ -53,6 +53,7 @@
     <!-- QSB IDs. DO not change -->
     <item type="id" name="search_container_workspace" />
     <item type="id" name="search_container_all_apps" />
+    <item type="id" name="all_apps_settings_button" />
     <item type="id" name="search_container_hotseat" />
 
     <!-- View ID to use for QSB widget -->

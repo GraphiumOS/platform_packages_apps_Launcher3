@@ -23,7 +23,12 @@ import android.animation.ObjectAnimator;
 import android.animation.PropertyValuesHolder;
 import android.annotation.Nullable;
 import android.content.Context;
+import android.database.ContentObserver;
+import android.graphics.Canvas;
 import android.graphics.Rect;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
 import android.util.AttributeSet;
 import android.view.View;
 
@@ -49,6 +54,17 @@ public class StashedHandleView extends View {
     private @Nullable ObjectAnimator mColorChangeAnim;
     private Boolean mIsRegionDark;
 
+    /** Secure setting shared with SystemUI's NavigationHandle: 1 hides the gesture pill. */
+    private static final String HIDE_SETTING = "hide_gesture_pill";
+    private boolean mHidden;
+    private final ContentObserver mHideObserver =
+            new ContentObserver(new Handler(Looper.getMainLooper())) {
+                @Override
+                public void onChange(boolean selfChange) {
+                    updateHidden();
+                }
+            };
+
     public StashedHandleView(Context context) {
         this(context, null);
     }
@@ -69,6 +85,38 @@ public class StashedHandleView extends View {
                 R.color.taskbar_stashed_handle_light_color);
         mStashedHandleDarkColor = ContextCompat.getColor(context,
                 R.color.taskbar_stashed_handle_dark_color);
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        // Own user only: the launcher can't watch other users' settings.
+        getContext().getContentResolver().registerContentObserver(
+                Settings.Secure.getUriFor(HIDE_SETTING), false, mHideObserver);
+        updateHidden();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        getContext().getContentResolver().unregisterContentObserver(mHideObserver);
+        super.onDetachedFromWindow();
+    }
+
+    private void updateHidden() {
+        final boolean hidden = Settings.Secure.getInt(getContext().getContentResolver(),
+                HIDE_SETTING, 0) != 0;
+        if (hidden != mHidden) {
+            mHidden = hidden;
+            invalidate();
+        }
+    }
+
+    @Override
+    public void draw(Canvas canvas) {
+        // Only the pill is not drawn, the gesture area keeps working.
+        if (!mHidden) {
+            super.draw(canvas);
+        }
     }
 
     /**

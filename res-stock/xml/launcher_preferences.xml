@@ -2,6 +2,11 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     android:key="preference_screen"
     android:persistent="false" >
+    <Preference
+        android:key="pref_additional_settings"
+        android:persistent="false"
+        android:summary="@string/additional_settings_summary"
+        android:title="@string/additional_settings_title" />
     <com.android.launcher3.settings.NotificationDotsPreference
         android:key="pref_icon_badging"
         android:persistent="false"

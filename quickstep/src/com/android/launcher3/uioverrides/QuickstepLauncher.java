@@ -64,7 +64,7 @@ import static com.android.launcher3.popup.SystemShortcut.INSTALL;
 import static com.android.launcher3.popup.SystemShortcut.PRIVATE_PROFILE_INSTALL;
 import static com.android.launcher3.popup.SystemShortcut.REMOVE;
 import static com.android.launcher3.popup.SystemShortcut.STORAGE_SCOPES;
-import static com.android.launcher3.popup.SystemShortcut.UNINSTALL_PRIVATE_APP;
+import static com.android.launcher3.popup.SystemShortcut.UNINSTALL_APP;
 import static com.android.launcher3.popup.SystemShortcut.WIDGETS;
 import static com.android.launcher3.taskbar.LauncherTaskbarUIController.ALL_APPS_PAGE_PROGRESS_INDEX;
 import static com.android.launcher3.taskbar.LauncherTaskbarUIController.MINUS_ONE_PAGE_PROGRESS_INDEX;
@@ -87,6 +87,7 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
 import android.annotation.BinderThread;
 import android.app.ActivityOptions;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentSender;
@@ -142,6 +143,10 @@ import com.android.launcher3.allapps.search.SearchSessionManager;
 import com.android.launcher3.anim.PendingAnimation;
 import com.android.launcher3.apppairs.AppPairIcon;
 import com.android.launcher3.appprediction.PredictionRowView;
+import com.android.launcher3.LauncherSettings;
+import com.android.launcher3.model.QuickstepModelDelegate;
+import com.android.launcher3.model.RecentAppsStore;
+import com.android.launcher3.util.Executors;
 import com.android.launcher3.dagger.LauncherComponentProvider;
 import com.android.launcher3.desktop.DesktopRecentsTransitionController;
 import com.android.launcher3.display.DisplayController;
@@ -522,8 +527,25 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
             predictionRowView.setPredictionUiUpdatePaused(false);
         } else {
             result.add(() -> predictionRowView.setPredictionUiUpdatePaused(false));
+            rememberRecentApp(item);
         }
         return result;
+    }
+
+    /** Adds an app that was just opened to the recent apps row of the app drawer. */
+    private void rememberRecentApp(ItemInfo item) {
+        if (item == null || item.itemType != LauncherSettings.Favorites.ITEM_TYPE_APPLICATION) {
+            return;
+        }
+        ComponentName cn = item.getTargetComponent();
+        if (cn == null || cn.getPackageName().equals(getPackageName())) return;
+        UserHandle user = item.user;
+        Executors.MODEL_EXECUTOR.execute(() -> {
+            RecentAppsStore.record(getApplicationContext(), cn, user);
+            if (getModel().getModelDelegate() instanceof QuickstepModelDelegate) {
+                ((QuickstepModelDelegate) getModel().getModelDelegate()).refreshRecentApps();
+            }
+        });
     }
 
     @Override
@@ -584,9 +606,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
             shortcuts.add(ADD_TO_HOME_SCREEN);
         }
         shortcuts.add(DONT_SUGGEST_APP);
-        if (Flags.enablePrivateSpace()) {
-            shortcuts.add(UNINSTALL_PRIVATE_APP);
-        }
+        shortcuts.add(UNINSTALL_APP);
         if (mBubbleFeatureConfig.areAppBubblesSupported()) {
             shortcuts.add(BUBBLE_SHORTCUT);
         }

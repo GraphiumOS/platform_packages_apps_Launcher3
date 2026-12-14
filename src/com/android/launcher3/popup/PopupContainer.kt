@@ -20,16 +20,19 @@ import android.animation.AnimatorSet
 import android.content.Context
 import android.graphics.Rect
 import android.os.Trace
+import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.CallSuper
+import androidx.annotation.Px
 import androidx.annotation.VisibleForTesting
 import androidx.compose.ui.platform.ComposeView
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.DragSource
 import com.android.launcher3.DropTarget.DragObject
 import com.android.launcher3.Flags
+import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_CUSTOM_VIEW
 import com.android.launcher3.R
@@ -90,6 +93,52 @@ open class PopupContainer<T : ActivityContext>(
 
     private var fixedDragLayerPos: Rect? = null
 
+    /** GraphiumOS: the home screen menu spans the screen, with margins (0: its usual width). */
+    private var fullWidth = 0
+
+    /**
+     * Makes this menu as wide as the screen less a margin on each side (at most [MAX_WIDTH_DP]),
+     * with [WallpaperPreviewHeader] above the entries. Call before showing it.
+     */
+    private fun spanScreen(launcher: Launcher) {
+        val density = resources.displayMetrics.density
+        fullWidth =
+            minOf(
+                popupContainer.width - (2 * SIDE_MARGIN_DP * density).toInt(),
+                (MAX_WIDTH_DP * density).toInt(),
+            ) - paddingLeft - paddingRight
+        if (fullWidth <= 0) {
+            fullWidth = 0
+            return
+        }
+        WallpaperPreviewHeader.create(launcher, fullWidth)?.let {
+            addView(it, LayoutParams(fullWidth, LayoutParams.WRAP_CONTENT))
+        }
+    }
+
+    override fun shouldAddArrow(): Boolean = fullWidth == 0 && super.shouldAddArrow()
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        super.onLayout(changed, l, t, r, b)
+        // the full width menu is centered, wherever the long press was
+        if (fullWidth > 0) x = (popupContainer.width - measuredWidth) / 2f
+    }
+
+    override fun positionAndShow(@Px maxHeightPx: Int) {
+        var totalHeightPx = maxHeightPx
+        if (fullWidth > 0 && childCount > 1) {
+            val header = getChildAt(0)
+            if (header.measuredHeight == 0) {
+                header.measure(
+                    MeasureSpec.makeMeasureSpec(fullWidth, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
+                )
+            }
+            totalHeightPx += header.measuredHeight
+        }
+        super.positionAndShow(totalHeightPx)
+    }
+
     /** Handles a deep shortcut click event. */
     private fun onDeepShortcutClick(item: WorkspaceItemInfo, iconBounds: Rect) {
         if (animationProxyView.parent == null) {
@@ -135,6 +184,7 @@ open class PopupContainer<T : ActivityContext>(
                 val view: DeepShortcutView =
                     inflateAndAdd(R.layout.system_shortcut, systemShortcutContainer)
 
+                if (fullWidth > 0) view.layoutParams.width = fullWidth
                 view.iconView.setBackgroundResource(systemShortcut.iconResId)
                 view.bubbleText.text = systemShortcut.label.getText(context)
 
@@ -236,7 +286,11 @@ open class PopupContainer<T : ActivityContext>(
                 }
             }
 
-        addView(composePopup)
+        val composeLp =
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
+                if (fullWidth > 0) gravity = Gravity.CENTER_HORIZONTAL
+            }
+        addView(composePopup, composeLp)
     }
 
     @CallSuper
@@ -391,6 +445,10 @@ open class PopupContainer<T : ActivityContext>(
         )
 
     companion object {
+        /** GraphiumOS: the margin and the largest width of the full width home screen menu. */
+        private const val SIDE_MARGIN_DP = 16
+        private const val MAX_WIDTH_DP = 480
+
         /** Returns a PopupContainer which is already open or null */
         @JvmStatic
         fun getOpen(context: ActivityContext): PopupContainer<*>? =
@@ -445,6 +503,7 @@ open class PopupContainer<T : ActivityContext>(
             view: View,
             items: List<PopupData>,
             popupPos: Rect? = null,
+            spanScreen: Boolean = false,
         ): PopupContainer<ActivityContext>? {
             if (items.isEmpty()) return null
             return create<ActivityContext>(
@@ -454,6 +513,7 @@ open class PopupContainer<T : ActivityContext>(
                 )
                 .apply {
                     fixedDragLayerPos = popupPos
+                    if (spanScreen && activity is Launcher) spanScreen(activity)
                     showForSystemShortcuts(items, activity, view)
                 }
         }

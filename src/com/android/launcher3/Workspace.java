@@ -496,10 +496,11 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 grid.inv.deviceType == TYPE_DESKTOP
                         ? R.dimen.workspace_page_indicator_height_desktop
                         : R.dimen.workspace_page_indicator_height);
-        // Set insets for page indicator
+        // Set insets for page indicator — keep very tight clearance above the redesigned dock
         lp.topMargin = lp.leftMargin = lp.rightMargin = 0;
         lp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM;
-        lp.bottomMargin = grid.getHotseatProfile().getBarSizePx();
+        int dockTopClearance = Math.round(2 * getResources().getDisplayMetrics().density);
+        lp.bottomMargin = grid.getHotseatProfile().getBarSizePx() + dockTopClearance;
         mPageIndicator.setLayoutParams(lp);
     }
 
