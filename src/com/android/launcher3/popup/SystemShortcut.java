@@ -793,4 +793,38 @@ public abstract class SystemShortcut<T extends ActivityContext> extends ItemInfo
                 // Don't show the shortcut for items without an icon or that don't support App Lock.
                 return null;
             };
+
+    /** Hides the app after the screen lock, without leaving the launcher. */
+    public static final Factory<ActivityContext> HIDE_APP =
+            (activity, itemInfo, originalView) ->
+                    itemInfo instanceof ItemInfoWithIcon
+                            ? new HideApp<>(activity, itemInfo, originalView) : null;
+
+    public static class HideApp<T extends ActivityContext> extends SystemShortcut<T> {
+        public HideApp(T target, ItemInfo itemInfo, @NonNull View originalView) {
+            super(R.drawable.ic_visibility, R.string.hide_app_drop_target_label, target,
+                    itemInfo, originalView);
+        }
+
+        @Override
+        public void onClick(View view) {
+            dismissTaskMenuView();
+            final String pkg = mItemInfo.getTargetPackage();
+            // Hides the app right here: Settings only asks for the screen lock and closes.
+            Intent intent = new Intent()
+                    .setClassName("com.android.settings",
+                            "com.android.settings.privacy.AppHideToggleActivity")
+                    .putExtra("package", pkg)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (pkg == null) {
+                intent.setClassName("com.android.settings",
+                        "com.android.settings.Settings$AppHideActivity");
+            }
+            try {
+                view.getContext().startActivity(intent);
+            } catch (android.content.ActivityNotFoundException | SecurityException e) {
+                Log.w(TAG, "Could not hide " + pkg, e);
+            }
+        }
+    }
 }

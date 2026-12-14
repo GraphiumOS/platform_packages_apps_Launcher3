@@ -593,6 +593,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         if (android.security.Flags.appLockApis() && Flags.enableAppLockShortcut()) {
             shortcuts.add(APP_LOCK);
         }
+        shortcuts.add(com.android.launcher3.popup.SystemShortcut.HIDE_APP);
         return shortcuts.stream();
     }
 
