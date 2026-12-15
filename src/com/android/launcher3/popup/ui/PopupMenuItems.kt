@@ -434,6 +434,8 @@ fun DeepShortcutMenuItem(
 object PopupMenuItemDimens {
     val popupMenuItemHeight = 52.dp
     val popupMenuItemWidth = 216.dp
+    /** GraphiumOS: width of one item when the system shortcuts are shown in two columns. */
+    val popupMenuItemTwoColumnWidth = 168.dp
     val popupMenuItemHorizontalPadding = 12.dp
     val popupMenuItemIconSpacerWidth = 8.dp
     val systemShortcutIconPadding = 4.dp

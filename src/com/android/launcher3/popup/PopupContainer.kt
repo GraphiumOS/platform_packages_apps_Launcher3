@@ -27,7 +27,9 @@ import android.view.ViewGroup
 import androidx.annotation.CallSuper
 import androidx.annotation.Px
 import androidx.annotation.VisibleForTesting
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.DragSource
 import com.android.launcher3.DropTarget.DragObject
@@ -47,6 +49,7 @@ import com.android.launcher3.model.data.ItemInfoWithIcon
 import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.popup.ui.ComposePopup
 import com.android.launcher3.popup.ui.DeepShortcutClickEvent
+import com.android.launcher3.popup.ui.LocalPopupFullWidth
 import com.android.launcher3.popup.ui.PopupItem
 import com.android.launcher3.popup.ui.PopupViewModel
 import com.android.launcher3.popup.ui.SystemShortcutClickEvent
@@ -242,6 +245,11 @@ open class PopupContainer<T : ActivityContext>(
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
 
                 setContent {
+                    CompositionLocalProvider(
+                        LocalPopupFullWidth provides
+                            if (fullWidth > 0) (fullWidth / resources.displayMetrics.density).dp
+                            else null
+                    ) {
                     ComposePopup(
                         viewModel = viewModel,
                         onClickListener = { clickedItem ->
@@ -283,6 +291,7 @@ open class PopupContainer<T : ActivityContext>(
                         //  blurBackgroundHelper along.
                         blurBackgroundHelper = blurBackgroundHelper,
                     )
+                    }
                 }
             }
 

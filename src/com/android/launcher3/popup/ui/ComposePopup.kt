@@ -42,6 +42,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +70,7 @@ import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.android.launcher3.Flags.enableBlurForComposeMenus
@@ -76,6 +78,7 @@ import com.android.launcher3.R
 import com.android.launcher3.model.data.ItemInfoWithIcon
 import com.android.launcher3.popup.ui.PopupMenuItemDimens.popupMenuItemHeight
 import com.android.launcher3.popup.ui.PopupMenuItemDimens.popupMenuItemHorizontalPadding
+import com.android.launcher3.popup.ui.PopupMenuItemDimens.popupMenuItemTwoColumnWidth
 import com.android.launcher3.popup.ui.PopupMenuItemDimens.popupMenuItemWidth
 import com.android.launcher3.testing.shared.TestProtocol.DEEP_SHORTCUTS_CONTAINER
 import com.android.launcher3.testing.shared.TestProtocol.SYSTEM_SHORTCUTS_CONTAINER
@@ -186,9 +189,10 @@ private fun ComposePopupContent(
                     val expandPopupMenuButtonHeight = popupMenuItemHeight.toPx()
                     val systemShortcutsHeight: Float =
                         if (targetState.compactSystemShortcuts.isEmpty()) {
-                            targetState.standardSystemShortcuts.size * popupMenuItemHeight.toPx()
+                            systemShortcutRows(targetState.standardSystemShortcuts.size) *
+                                popupMenuItemHeight.toPx()
                         } else {
-                            ((targetState.standardSystemShortcuts.size + 1) *
+                            ((systemShortcutRows(targetState.standardSystemShortcuts.size) + 1) *
                                 popupMenuItemHeight.toPx()) +
                                 ComposePopupStyles.systemShortcutsDividerHeight.toPx()
                         }
@@ -213,7 +217,8 @@ private fun ComposePopupContent(
                         systemShortcutsHeight += ComposePopupStyles.popupContentSpacerHeight.toPx()
                     }
                     systemShortcutsHeight +=
-                        targetState.standardSystemShortcuts.size * popupMenuItemHeight.toPx()
+                        systemShortcutRows(targetState.standardSystemShortcuts.size) *
+                            popupMenuItemHeight.toPx()
 
                     val deepShortcutsHeight =
                         targetState.deepShortcuts.size * popupMenuItemHeight.toPx()
@@ -520,17 +525,28 @@ private fun SystemShortcutsSection(
     standardShortcuts: List<PopupItem>,
     onClick: (PopupClickEvent) -> Unit,
 ) {
-    val totalRows = (if (compactShortcuts.isNotEmpty()) 1 else 0) + standardShortcuts.size
+    val columns = systemShortcutColumns(standardShortcuts.size)
+    val spanWidth = LocalPopupFullWidth.current
+    val itemWidth =
+        when {
+            spanWidth != null -> spanWidth / columns
+            columns == 2 -> popupMenuItemTwoColumnWidth
+            else -> popupMenuItemWidth
+        }
+    val sectionWidth = itemWidth * columns
+    val totalRows =
+        (if (compactShortcuts.isNotEmpty()) 1 else 0) +
+            systemShortcutRows(standardShortcuts.size)
     Column(
         modifier =
             Modifier.testTag(SYSTEM_SHORTCUTS_CONTAINER).semantics {
-                collectionInfo = CollectionInfo(rowCount = totalRows, columnCount = 1)
+                collectionInfo = CollectionInfo(rowCount = totalRows, columnCount = columns)
             }
     ) {
         if (compactShortcuts.isNotEmpty()) {
             Row(
                 modifier =
-                    Modifier.size(popupMenuItemWidth, popupMenuItemHeight)
+                    Modifier.size(sectionWidth, popupMenuItemHeight)
                         .padding(vertical = 0.dp, horizontal = popupMenuItemHorizontalPadding),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -559,7 +575,7 @@ private fun SystemShortcutsSection(
             Box(
                 modifier =
                     Modifier.size(
-                        popupMenuItemWidth,
+                        sectionWidth,
                         ComposePopupStyles.systemShortcutsDividerHeight,
                     ),
                 contentAlignment = Alignment.Center,
@@ -575,23 +591,26 @@ private fun SystemShortcutsSection(
             }
         }
 
-        if (standardShortcuts.isNotEmpty()) {
-            standardShortcuts.forEachIndexed { index, shortcut ->
-                val rowIndex = (if (compactShortcuts.isNotEmpty()) 1 else 0) + index
-                SystemShortcutMenuItem(
-                    shortcut = shortcut,
-                    onClick = onClick,
-                    modifier =
-                        Modifier.semantics {
-                            collectionItemInfo =
-                                CollectionItemInfo(
-                                    rowIndex = rowIndex,
-                                    rowSpan = 1,
-                                    columnIndex = 0,
-                                    columnSpan = 1,
-                                )
-                        },
-                )
+        // GraphiumOS: with enough entries they are laid out in two columns.
+        standardShortcuts.chunked(columns).forEachIndexed { row, rowShortcuts ->
+            val rowIndex = (if (compactShortcuts.isNotEmpty()) 1 else 0) + row
+            Row {
+                rowShortcuts.forEachIndexed { column, shortcut ->
+                    SystemShortcutMenuItem(
+                        shortcut = shortcut,
+                        onClick = onClick,
+                        modifier =
+                            Modifier.size(itemWidth, popupMenuItemHeight).semantics {
+                                collectionItemInfo =
+                                    CollectionItemInfo(
+                                        rowIndex = rowIndex,
+                                        rowSpan = 1,
+                                        columnIndex = column,
+                                        columnSpan = 1,
+                                    )
+                            },
+                    )
+                }
             }
         }
     }
@@ -640,6 +659,19 @@ private fun DeepShortcutsContent(
             )
         }
     }
+}
+
+/** GraphiumOS: set when the menu spans the screen, so the entries share this width. */
+val LocalPopupFullWidth = compositionLocalOf<Dp?> { null }
+
+/** GraphiumOS: system shortcuts go in two columns from this many entries. */
+private const val TWO_COLUMN_MIN_SHORTCUTS = 4
+
+private fun systemShortcutColumns(count: Int) = if (count >= TWO_COLUMN_MIN_SHORTCUTS) 2 else 1
+
+private fun systemShortcutRows(count: Int): Int {
+    val columns = systemShortcutColumns(count)
+    return (count + columns - 1) / columns
 }
 
 object ComposePopupStyles {

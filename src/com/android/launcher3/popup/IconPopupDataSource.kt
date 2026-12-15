@@ -109,6 +109,7 @@ constructor(
         getWidgetsTarget(itemInfo)?.let { add(it) }
         getUnInstallTarget(itemInfo)?.let { add(it) }
         getAppLockTarget(itemInfo)?.let { add(it) }
+        getHideAppTarget(itemInfo)?.let { add(it) }
         getPrivateInstallTarget(itemInfo)?.let { add(it) }
         getHotseatPredictionData(itemInfo)?.let { add(it) }
         getWorkspacePinningData(itemInfo)?.let { add(it) }
@@ -249,6 +250,37 @@ constructor(
                 popupAction = clickAction,
             )
         }
+    }
+
+    /** GraphiumOS: hides the app after the screen lock, without leaving the launcher. */
+    @VisibleForTesting
+    fun getHideAppTarget(itemInfo: ItemInfo): PopupData? {
+        if (itemInfo !is ItemInfoWithIcon) return null
+        val packageName = itemInfo.targetPackage ?: return null
+        return PopupData(
+            iconResId = R.drawable.ic_visibility,
+            labelResId = R.string.hide_app_drop_target_label,
+            category = PopupCategory.SYSTEM_SHORTCUT,
+            type = "hide_app",
+            popupAction = { _, _, view ->
+                // Settings only asks for the screen lock and closes.
+                val intent =
+                    Intent()
+                        .setClassName(
+                            "com.android.settings",
+                            "com.android.settings.privacy.AppHideToggleActivity",
+                        )
+                        .putExtra("package", packageName)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                try {
+                    view.context.startActivity(intent)
+                } catch (e: android.content.ActivityNotFoundException) {
+                    Log.w(TAG, "Could not hide $packageName", e)
+                } catch (e: SecurityException) {
+                    Log.w(TAG, "Could not hide $packageName", e)
+                }
+            },
+        )
     }
 
     @VisibleForTesting
