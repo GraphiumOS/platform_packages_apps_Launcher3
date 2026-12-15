@@ -187,7 +187,6 @@ constructor(
     @VisibleForTesting
     fun getAppLockTarget(itemInfo: ItemInfo): PopupData? {
         if (!Flags.appLockApis()) return null
-        if (!com.android.launcher3.Flags.enableAppLockShortcut()) return null
         if (itemInfo !is ItemInfoWithIcon) return null
         if (!itemInfo.isAppLockSupported) return null
 

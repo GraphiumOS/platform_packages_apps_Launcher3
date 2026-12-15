@@ -610,7 +610,7 @@ public class QuickstepLauncher extends Launcher implements RecentsViewContainer,
         if (mBubbleFeatureConfig.areAppBubblesSupported()) {
             shortcuts.add(BUBBLE_SHORTCUT);
         }
-        if (android.security.Flags.appLockApis() && Flags.enableAppLockShortcut()) {
+        if (android.security.Flags.appLockApis()) {
             shortcuts.add(APP_LOCK);
         }
         shortcuts.add(com.android.launcher3.popup.SystemShortcut.HIDE_APP);

@@ -40,4 +40,15 @@
         launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_GALLERY;end"
         launcher:x="2"
         launcher:y="3" />
+
+    <!-- Default widget: Graphium Glass Horizon at the top of the home page -->
+    <appwidget
+        xmlns:launcher="http://schemas.android.com/apk/res-auto/com.android.launcher3"
+        launcher:packageName="com.graphium.widgetprovider"
+        launcher:className="com.graphium.widgetprovider.widget.clock.GraphiumGlassHorizonWidgetProvider"
+        launcher:screen="0"
+        launcher:x="0"
+        launcher:y="0"
+        launcher:spanX="4"
+        launcher:spanY="1" />
 </favorites>
