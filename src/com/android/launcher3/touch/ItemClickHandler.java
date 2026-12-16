@@ -136,6 +136,12 @@ public class ItemClickHandler {
      * @param v The view that was clicked. Must be an instance of {@link FolderIcon}.
      */
     private static void onClickFolderIcon(View v) {
+        WorkspaceItemInfo tapped = ((FolderIcon) v).getTappedApp();
+        if (tapped != null) {
+            // Large glass folder: launch the tapped app directly.
+            onClickAppShortcut(v, tapped, Launcher.getLauncher(v.getContext()));
+            return;
+        }
         Folder folder = ((FolderIcon) v).getFolder();
         if (!folder.isOpen() && !folder.isDestroyed()) {
             // Open the requested folder

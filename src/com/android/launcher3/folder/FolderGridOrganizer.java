@@ -133,8 +133,15 @@ public class FolderGridOrganizer {
             done = gridCountX == oldCountX && gridCountY == oldCountY;
         }
 
+        // Round up to even sizes (within the max) so apps form 2x2 groups of 4.
+        if (gridCountX % 2 == 1 && gridCountX < mMaxCountX) gridCountX++;
+        if (gridCountY % 2 == 1 && gridCountY < mMaxCountY) gridCountY++;
         mCountX = gridCountX;
         mCountY = gridCountY;
+    }
+
+    private boolean isGrouped() {
+        return mCountX >= 2 && mCountY >= 2 && mCountX % 2 == 0 && mCountY % 2 == 0;
     }
 
     /**
@@ -150,6 +157,15 @@ public class FolderGridOrganizer {
         return false;
     }
 
+    /** Inverse of {@link #getPosForRank}: rank within a page for a grid cell. */
+    public int getRankForPos(int x, int y) {
+        if (isGrouped()) {
+            int blocksPerRow = mCountX / 2;
+            return ((y / 2) * blocksPerRow + x / 2) * 4 + (y % 2) * 2 + (x % 2);
+        }
+        return y * mCountX + x;
+    }
+
     /**
      * Returns the position of the item in the grid
      */
@@ -158,6 +174,13 @@ public class FolderGridOrganizer {
         if (mCountX == 0) {
             mPoint.x = 0;
             mPoint.y = 0;
+        } else if (isGrouped()) {
+            // Groups of 4 apps laid out as 2x2 blocks, blocks filled left-to-right.
+            int block = pagePos / 4;
+            int within = pagePos % 4;
+            int blocksPerRow = mCountX / 2;
+            mPoint.x = (block % blocksPerRow) * 2 + within % 2;
+            mPoint.y = (block / blocksPerRow) * 2 + within / 2;
         } else {
             mPoint.x = pagePos % mCountX;
             mPoint.y = pagePos / mCountX;
@@ -202,8 +225,9 @@ public class FolderGridOrganizer {
         // First page items are laid out such that the first 4 items are always in the upper
         // left quadrant. For all other pages, we need to check the row and col.
         if (page > 0 || mDisplayingUpperLeftQuadrant) {
-            int col = rank % mCountX;
-            int row = rank / mCountX;
+            Point pos = getPosForRank(rank);
+            int col = pos.x;
+            int row = pos.y;
             return col < PREVIEW_MAX_COLUMNS && row < PREVIEW_MAX_ROWS;
         }
         // If we have less than 4 items do this

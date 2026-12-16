@@ -934,6 +934,14 @@ public class CellLayout extends ViewGroup {
      * Returns the distance between the given coordinate and the visual center of the given cell.
      */
     public float getDistanceFromWorkspaceCellVisualCenter(float x, float y, int[] cell) {
+        View spanChild = getChildAt(cell[0], cell[1]);
+        if (spanChild instanceof com.android.launcher3.folder.FolderIcon fi
+                && fi.isLargeFolder()) {
+            // Large folder: anywhere over the whole tile counts as "on" the folder.
+            float dx = Math.max(Math.max(spanChild.getLeft() - x, x - spanChild.getRight()), 0);
+            float dy = Math.max(Math.max(spanChild.getTop() - y, y - spanChild.getBottom()), 0);
+            return (float) Math.hypot(dx, dy);
+        }
         getWorkspaceCellVisualCenter(cell[0], cell[1], mTmpPoint);
         return (float) Math.hypot(x - mTmpPoint[0], y - mTmpPoint[1]);
     }

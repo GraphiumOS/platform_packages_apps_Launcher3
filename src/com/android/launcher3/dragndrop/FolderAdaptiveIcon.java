@@ -84,6 +84,10 @@ public class FolderAdaptiveIcon extends AdaptiveIconDrawable {
 
         // Only use the size actually needed for drawing the folder icon
         int drawingSize = activity.getDeviceProfile().getFolderProfile().getFolderIconSizePx();
+        if (requestedSize > drawingSize * 1.5f) {
+            // Large (multi-cell) folder: use a real snapshot instead of a 1x1 folder render.
+            return null;
+        }
         int foregroundSize = Math.max(requestedSize, drawingSize);
         float shift = foregroundSize - requestedSize;
 

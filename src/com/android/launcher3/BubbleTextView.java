@@ -762,6 +762,13 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             } else {
                 setText(label);
             }
+            if (mDisplay == DISPLAY_FOLDER) {
+                // Glass folders: no app names inside folders; keep it for accessibility.
+                if (contentDescription == null) {
+                    setContentDescription(label);
+                }
+                setText("");
+            }
         }
         if (contentDescription != null) {
             setContentDescription(isItemDisabled

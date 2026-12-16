@@ -337,6 +337,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     }
 
     public int getBackgroundColor() {
+        if (mFolderIcon != null && mFolderIcon.isLargeFolder()) {
+            return 0x40FFFFFF;
+        }
         if (BlurBackgroundHelper.Companion.isHomescreenBlurFlagEnabled()) {
             boolean useFolderBlurFallback = !mBlurBackgroundHelper.isBlurEnabled()
                     || Utilities.shouldReduceWorkspaceBlurUsage(mActivityContext.asContext());

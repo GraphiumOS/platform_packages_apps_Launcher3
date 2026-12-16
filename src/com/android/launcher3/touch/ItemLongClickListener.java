@@ -79,6 +79,11 @@ public class ItemLongClickListener {
             // Keyboard-initiated long click. Do not start a drag.
             return showPopupItemContextMenu(launcher, v, (ItemInfo) v.getTag());
         }
+        if (v instanceof FolderIcon && ((FolderIcon) v).isLargeFolder()) {
+            // Large folder: show resize handles. Long-press the frame body to move it.
+            com.android.launcher3.folder.FolderResizeFrame.show(launcher, (FolderIcon) v);
+            return true;
+        }
         beginDrag(v, launcher, (ItemInfo) v.getTag(), new DragOptions());
         return true;
     }

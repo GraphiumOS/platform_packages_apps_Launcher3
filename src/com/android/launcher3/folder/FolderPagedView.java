@@ -455,7 +455,7 @@ public class FolderPagedView extends PagedView<View> implements ClipPathView {
         }
         return Math.min(mAllocatedContentSize - 1,
                 pageIndex * mOrganizer.getMaxItemsPerPage()
-                        + sTmpArray[1] * mGridCountX + sTmpArray[0]);
+                        + mOrganizer.getRankForPos(sTmpArray[0], sTmpArray[1]));
     }
 
     public View getFirstItem() {

@@ -29,7 +29,12 @@ import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APP_GROUP
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_CUSTOM_APPWIDGET
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_FOLDER
+import android.widget.Toast
+import com.android.launcher3.Launcher
+import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_DESKTOP
 import com.android.launcher3.R
+import com.android.launcher3.ShortcutAndWidgetContainer
+import com.android.launcher3.celllayout.CellLayoutLayoutParams
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.homescreenfiles.HomeScreenFilesProvider
 import com.android.launcher3.homescreenfiles.HomeScreenFilesRenameDialogFactory
@@ -61,9 +66,77 @@ object PopupDataSource : PopupDataMapper {
             }
         }
 
+    /** Resizes a home-screen folder to size x size cells (snap 1 / 4 / 9 apps), if space allows. */
+    private fun folderSizeData(size: Int, labelRes: Int) =
+        PopupData(
+            iconResId = R.drawable.ic_apps,
+            labelResId = labelRes,
+            category = PopupCategory.SYSTEM_SHORTCUT,
+            type = "folder_size_$size",
+        ) { activityContext: ActivityContext, itemInfo: ItemInfo, view: View ->
+            AbstractFloatingView.closeAllOpenViews(activityContext)
+            val cl = activityContext.getCellLayout(itemInfo.container, itemInfo.screenId)
+            val lp = view.layoutParams as? CellLayoutLayoutParams
+            if (cl != null && lp != null) {
+                cl.markCellsAsUnoccupiedForView(view)
+                val fits =
+                    itemInfo.cellX + size <= cl.countX &&
+                        itemInfo.cellY + size <= cl.countY &&
+                        cl.isRegionVacant(itemInfo.cellX, itemInfo.cellY, size, size)
+                if (fits) {
+                    itemInfo.spanX = size
+                    itemInfo.spanY = size
+                    lp.cellHSpan = size
+                    lp.cellVSpan = size
+                    Launcher.getLauncher(view.context)
+                        .modelWriter
+                        .modifyItemInDatabase(
+                            itemInfo, itemInfo.container, itemInfo.screenId,
+                            itemInfo.cellX, itemInfo.cellY, size, size,
+                        )
+                    (view.parent as? ShortcutAndWidgetContainer)?.measureChild(view)
+                } else {
+                    Toast.makeText(view.context, R.string.folder_size_no_space, Toast.LENGTH_SHORT).show()
+                }
+                cl.markCellsAsOccupiedForView(view)
+                view.requestLayout()
+                view.invalidate()
+            }
+        }
+
+    private val editFolderData =
+        PopupData(
+            iconResId = R.drawable.ic_setting,
+            labelResId = R.string.folder_edit,
+            category = PopupCategory.SYSTEM_SHORTCUT,
+            type = "folder_edit",
+        ) { activityContext: ActivityContext, itemInfo: ItemInfo, view: View ->
+            AbstractFloatingView.closeAllOpenViews(activityContext)
+            (view as? com.android.launcher3.folder.FolderIcon)?.let {
+                it.folder.animateOpen()
+                it.folder.startEditingFolderName()
+            }
+        }
+
     override fun getPopupDataByItemInfo(itemInfo: ItemInfo): List<PopupData>? {
         return when (itemInfo.itemType) {
-            ITEM_TYPE_FOLDER,
+            ITEM_TYPE_FOLDER ->
+                if (itemInfo.container == CONTAINER_DESKTOP)
+                    run {
+                        // A size is offered only if it can hold every app (1x1 -> 1, 2x2 -> 4,
+                        // 3x3 -> 9) and it differs from the current size.
+                        val count = (itemInfo as? com.android.launcher3.model.data.FolderInfo)
+                            ?.getContents()?.size ?: 0
+                        listOf(
+                            folderSizeData(1, R.string.folder_size_small),
+                            folderSizeData(2, R.string.folder_size_medium),
+                            folderSizeData(3, R.string.folder_size_large),
+                        ).filterIndexed { i, _ ->
+                            val size = i + 1
+                            size != itemInfo.spanX && size * size * 4 >= count
+                        } + editFolderData + removeDataSource
+                    }
+                else listOf(editFolderData, removeDataSource)
             ITEM_TYPE_APP_GROUP,
             ITEM_TYPE_APPWIDGET,
             ITEM_TYPE_CUSTOM_APPWIDGET -> listOf(removeDataSource)

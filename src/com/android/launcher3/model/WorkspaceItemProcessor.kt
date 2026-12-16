@@ -492,8 +492,15 @@ class WorkspaceItemProcessor(
         c.applyCommonProperties(collection)
         // Do not trim the folder label, as is was set by the user.
         collection.title = c.title
-        collection.spanX = 1
-        collection.spanY = 1
+        if (collection is FolderInfo && c.container == Favorites.CONTAINER_DESKTOP) {
+            // Large (glass) folders: 1x1, 2x2 or 3x3 only.
+            val size = c.spanX.coerceIn(1, 3)
+            collection.spanX = size
+            collection.spanY = size
+        } else {
+            collection.spanX = 1
+            collection.spanY = 1
+        }
         if (collection is FolderInfo) {
             collection.options = c.options
         } else {
