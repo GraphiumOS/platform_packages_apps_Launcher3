@@ -407,8 +407,9 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
                     mActivity.getDeviceProfile().getAllAppsProfile().getIconSizePx()
             );
 
-            // Do not use normalized info, as we account for normalization in iconBounds
-            mDotParams.shapeInfo = IconShapeInfo.DEFAULT;
+            // App drawer icons use the selected shape too, so the dot follows it.
+            mDotParams.shapeInfo = ThemeManager.INSTANCE.get(context)
+                    .getIconState().getIconShapeInfo();
         } else {
             mDotRenderer = new DotRenderer(
                     mActivity.getDeviceProfile().getWorkspaceProfile().getIconSizePx()
