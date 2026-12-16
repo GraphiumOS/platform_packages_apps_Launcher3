@@ -395,6 +395,8 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val DOCK_CORNER_RADIUS_DP = backedUpItem("pref_dock_corner_radius_dp", 28)
         @JvmField val DOCK_OPACITY_PERCENT = backedUpItem("pref_dock_opacity_percent", 72)
         @JvmField val DOCK_BORDER_WIDTH_LEVEL = backedUpItem("pref_dock_border_width_level", 1)
+        /** App drawer blur strength, as a percentage of the system default radius. */
+        @JvmField val DRAWER_BLUR_PERCENT = backedUpItem("pref_drawer_blur_percent", 100)
 
         @JvmStatic
         fun <T> backedUpItem(

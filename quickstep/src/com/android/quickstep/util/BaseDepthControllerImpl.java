@@ -33,6 +33,8 @@ import androidx.annotation.VisibleForTesting;
 
 import com.android.app.animation.Interpolators;
 import com.android.launcher3.Flags;
+import com.android.launcher3.LauncherPrefs;
+import com.android.launcher3.LauncherState;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.anim.AnimatedFloat;
@@ -262,7 +264,7 @@ public class BaseDepthControllerImpl<
         SurfaceControl blurSurface = mBlurSurface != null ? mBlurSurface : mBaseSurface;
 
         int previousBlur = mCurrentBlur;
-        int newBlur = shouldBlur() ? (int) (blurAmount * mMaxBlurRadius) : 0;
+        int newBlur = shouldBlur() ? (int) (blurAmount * mMaxBlurRadius * drawerBlurScale()) : 0;
         int delta = Math.abs(newBlur - previousBlur);
         if (skipSimilarBlur && delta < Utilities.dpToPx(1) && newBlur != 0 && previousBlur != 0
                 && blurAmount != 1f) {
@@ -304,6 +306,19 @@ public class BaseDepthControllerImpl<
     }
 
     protected void onDepthAndBlurApplied() {}
+
+    /**
+     * Returns the user's app drawer blur strength while the drawer is open or closing, and 1 for
+     * every other state so that Recents and widget blur keep the system default.
+     */
+    private float drawerBlurScale() {
+        Object state = mContainer.getStateManager().getState();
+        Object stableState = mContainer.getStateManager().getCurrentStableState();
+        if (state != LauncherState.ALL_APPS && stableState != LauncherState.ALL_APPS) {
+            return 1f;
+        }
+        return LauncherPrefs.get(mContainer).get(LauncherPrefs.DRAWER_BLUR_PERCENT) / 100f;
+    }
 
     /**
      * Sets the early wakeup state.

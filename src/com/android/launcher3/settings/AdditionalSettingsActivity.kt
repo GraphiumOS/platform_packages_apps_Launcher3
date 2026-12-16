@@ -160,6 +160,9 @@ private fun AdditionalSettingsScreen(
     var borderWidthLevel by remember {
         mutableIntStateOf(prefs.get(LauncherPrefs.DOCK_BORDER_WIDTH_LEVEL).coerceIn(0, 2))
     }
+    var drawerBlurPercent by remember {
+        mutableIntStateOf(prefs.get(LauncherPrefs.DRAWER_BLUR_PERCENT).coerceIn(0, 150))
+    }
 
     val primary = MaterialTheme.colorScheme.primary
     val tertiary = MaterialTheme.colorScheme.tertiary
@@ -577,6 +580,49 @@ private fun AdditionalSettingsScreen(
                             }
                         }
                     }
+                }
+            }
+
+            SectionLabel(text = "APP DRAWER", accent = primary)
+            GlassPanel(cardBg = cardBg, cardBorder = cardBorder) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Background Blur",
+                            color = textPrimary,
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        TelemetryBadge(
+                            text = "${drawerBlurPercent}%",
+                            accent = primary,
+                            isDark = isDark,
+                        )
+                    }
+                    Slider(
+                        value = drawerBlurPercent.toFloat(),
+                        onValueChange = {
+                            val v = it.roundToInt().coerceIn(0, 150)
+                            drawerBlurPercent = v
+                            prefs.put(LauncherPrefs.DRAWER_BLUR_PERCENT, v)
+                        },
+                        valueRange = 0f..150f,
+                        colors =
+                            SliderDefaults.colors(
+                                thumbColor = primary,
+                                activeTrackColor = primary,
+                                inactiveTrackColor = cardBorder,
+                            ),
+                    )
+                    Text(
+                        text = "0% turns blur off, 100% is the system default",
+                        color = textSecondary,
+                        fontSize = 12.sp,
+                    )
                 }
             }
 
