@@ -20,6 +20,7 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.ViewConfiguration;
@@ -29,8 +30,10 @@ import android.view.ViewTreeObserver;
 import com.android.launcher3.AbstractFloatingView;
 import com.android.launcher3.CellLayout;
 import com.android.launcher3.Launcher;
+import com.android.launcher3.R;
 import com.android.launcher3.dragndrop.DragLayer;
 import com.android.launcher3.dragndrop.DragOptions;
+import com.android.launcher3.folder.FolderShapeSheet;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.touch.ItemLongClickListener;
 import com.android.launcher3.views.BaseDragLayer;
@@ -56,6 +59,8 @@ final class GfolderEditFrame extends AbstractFloatingView {
     private float mDownX, mDownY;
     private int mStartCellX, mStartCellY, mStartSpanX, mStartSpanY;
     private boolean mPressedRemove;
+    private boolean mPressedShape;
+    private final Drawable mShapeIcon;
     private boolean mPressedInside;
     /** Whether the touch now belongs to a drag started from here. */
     private boolean mForwarding;
@@ -69,6 +74,8 @@ final class GfolderEditFrame extends AbstractFloatingView {
         mFolder = folder;
         mDensity = launcher.getResources().getDisplayMetrics().density;
         mTouchSlop = ViewConfiguration.get(launcher).getScaledTouchSlop();
+        mShapeIcon = launcher.getDrawable(R.drawable.ic_palette).mutate();
+        mShapeIcon.setTint(0xFF202020);
         setWillNotDraw(false);
     }
 
@@ -141,6 +148,22 @@ final class GfolderEditFrame extends AbstractFloatingView {
         mPaint.setStrokeWidth(2 * mDensity);
         canvas.drawLine(cx - cross, cy - cross, cx + cross, cy + cross, mPaint);
         canvas.drawLine(cx - cross, cy + cross, cx + cross, cy - cross, mPaint);
+
+        // The button for the shape of folders, opposite of the one to remove
+        int shapeX = Math.round(glass.left + REMOVE_INSET_DP * mDensity);
+        int shapeY = Math.round(cy);
+        int icon = Math.round(8 * mDensity);
+        mPaint.setColor(0xFFE0E0E0);
+        canvas.drawCircle(shapeX, shapeY, REMOVE_RADIUS_DP * mDensity, mPaint);
+        mShapeIcon.setBounds(shapeX - icon, shapeY - icon, shapeX + icon, shapeY + icon);
+        mShapeIcon.draw(canvas);
+    }
+
+    private boolean isOnShape(float x, float y) {
+        RectF glass = glassIn(frame());
+        return Math.hypot(x - (glass.left + REMOVE_INSET_DP * mDensity),
+                y - (glass.top + REMOVE_INSET_DP * mDensity))
+                <= (REMOVE_RADIUS_DP + 6) * mDensity;
     }
 
     private boolean isOnRemove(float x, float y) {
@@ -190,6 +213,7 @@ final class GfolderEditFrame extends AbstractFloatingView {
                     onResize(x - mDownX, y - mDownY);
                 } else if (Math.hypot(x - mDownX, y - mDownY) > mTouchSlop) {
                     mPressedRemove = false;
+                    mPressedShape = false;
                     if (mPressedInside) {
                         startDrag();
                         mLauncher.getDragController().onControllerTouchEvent(ev);
@@ -199,11 +223,15 @@ final class GfolderEditFrame extends AbstractFloatingView {
             case MotionEvent.ACTION_UP:
                 if (mPressedRemove && isOnRemove(x, y)) {
                     remove();
+                } else if (mPressedShape && isOnShape(x, y)) {
+                    close(false);
+                    new FolderShapeSheet(mLauncher).show();
                 }
                 // fall through
             case MotionEvent.ACTION_CANCEL:
                 mHandleX = mHandleY = 0;
                 mPressedRemove = false;
+                mPressedShape = false;
                 mPressedInside = false;
                 invalidate();
                 break;
@@ -221,7 +249,8 @@ final class GfolderEditFrame extends AbstractFloatingView {
         mHandleX = mHandleY = 0;
         mPressedRemove = isOnRemove(mDownX, mDownY);
         mPressedInside = false;
-        if (mPressedRemove) return;
+        mPressedShape = isOnShape(mDownX, mDownY);
+        if (mPressedRemove || mPressedShape) return;
 
         RectF glass = glassIn(frame());
         for (float[] handle : handles(glass)) {

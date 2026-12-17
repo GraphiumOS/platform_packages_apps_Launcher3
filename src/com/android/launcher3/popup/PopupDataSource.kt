@@ -24,6 +24,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.annotation.DrawableRes
 import com.android.launcher3.AbstractFloatingView
 import com.android.launcher3.Flags.enableHomeScreenFilesRenaming
+import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherConstants
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_APP_GROUP
@@ -31,6 +32,7 @@ import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_CUSTOM_APPWIDG
 import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_FOLDER
 import com.android.launcher3.R
 import com.android.launcher3.dagger.ApplicationContext
+import com.android.launcher3.folder.FolderShapeSheet
 import com.android.launcher3.homescreenfiles.HomeScreenFilesProvider
 import com.android.launcher3.homescreenfiles.HomeScreenFilesRenameDialogFactory
 import com.android.launcher3.homescreenfiles.HomeScreenFilesUtils
@@ -61,9 +63,20 @@ object PopupDataSource : PopupDataMapper {
             }
         }
 
+    private val folderShapeDataSource =
+        PopupData(
+            iconResId = R.drawable.ic_palette,
+            labelResId = R.string.folder_shape_title,
+            category = PopupCategory.SYSTEM_SHORTCUT,
+            type = "folder_shape",
+        ) { activityContext: ActivityContext, _: ItemInfo, _: View ->
+            AbstractFloatingView.closeAllOpenViews(activityContext)
+            (activityContext as? Launcher)?.let { FolderShapeSheet(it).show() }
+        }
+
     override fun getPopupDataByItemInfo(itemInfo: ItemInfo): List<PopupData>? {
         return when (itemInfo.itemType) {
-            ITEM_TYPE_FOLDER,
+            ITEM_TYPE_FOLDER -> listOf(removeDataSource, folderShapeDataSource)
             ITEM_TYPE_APP_GROUP,
             ITEM_TYPE_APPWIDGET,
             ITEM_TYPE_CUSTOM_APPWIDGET -> listOf(removeDataSource)

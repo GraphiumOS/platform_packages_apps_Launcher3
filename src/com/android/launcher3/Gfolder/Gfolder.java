@@ -17,6 +17,7 @@ package com.android.launcher3.Gfolder;
 
 import static com.android.launcher3.LauncherSettings.Favorites.CONTAINER_DESKTOP;
 
+import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Rect;
@@ -34,12 +35,14 @@ import com.android.launcher3.celllayout.CellLayoutLayoutParams;
 import com.android.launcher3.dragndrop.DragLayer;
 import com.android.launcher3.dragndrop.DragOptions;
 import com.android.launcher3.folder.FolderIcon;
+import com.android.launcher3.graphics.ThemeManager;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
 import com.android.launcher3.touch.ItemClickHandler;
 import com.android.launcher3.touch.ItemLongClickListener;
 import com.android.launcher3.views.ActivityContext;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -53,6 +56,9 @@ import java.util.List;
 public final class Gfolder {
 
     private static final int DROP_DURATION = 300;
+
+    private String mContentScaleKey;
+    private float mContentScale = 1f;
     private static final int LOADING_RETRY_DELAY = 500;
 
     private final FolderIcon mIcon;
@@ -90,9 +96,27 @@ public final class Gfolder {
     GfolderLayout layoutFor(float width, float height) {
         float iconSize = ActivityContext.lookupContext(mIcon.getContext()).getDeviceProfile()
                 .getWorkspaceProfile().getIconSizePx();
-        return new GfolderLayout(width, height, mIcon.mInfo.spanX, mIcon.mInfo.spanY,
+        GfolderLayout layout = new GfolderLayout(width, height, mIcon.mInfo.spanX, mIcon.mInfo.spanY,
                 Math.min(items().size(), capacity()), iconSize,
                 mIcon.getResources().getDisplayMetrics().density);
+        layout.shrink(contentScale(layout));
+        return layout;
+    }
+
+    /** Kept, as finding it is too slow to repeat on every draw. */
+    private float contentScale(GfolderLayout layout) {
+        Context context = mIcon.getContext();
+        String key = ThemeManager.INSTANCE.get(context).getIconState().getFolderShapeKey()
+                + layout.glass + layout.slots.size();
+        if (!key.equals(mContentScaleKey)) {
+            List<RectF> icons = new ArrayList<>();
+            for (GfolderLayout.Slot slot : layout.slots) {
+                icons.add(slot.icon);
+            }
+            mContentScale = GfolderShape.contentScale(context, layout.glass, icons);
+            mContentScaleKey = key;
+        }
+        return mContentScale;
     }
 
     private GfolderLayout layout() {

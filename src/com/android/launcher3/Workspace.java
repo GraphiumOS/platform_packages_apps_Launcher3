@@ -2014,7 +2014,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 if (btv.isDisplaySearchResult()) {
                     dragOptions.preDragEndScale = (float) mAllAppsIconSize / btv.getIconSize();
                 }
-            } else if (((child instanceof Poppable && !(child instanceof FolderIcon))
+            // Large folders have a frame of their own instead of a popup
+            } else if (((child instanceof Poppable
+                    && !(child instanceof FolderIcon folder && folder.isLargeFolder()))
                     || isFileSystemItem(item))
                     && !dragOptions.isAccessibleDrag && !dragOptions.isMouseDrag) {
                 Popup popup = mLauncher.getPopupControllerForHomeScreenItems()

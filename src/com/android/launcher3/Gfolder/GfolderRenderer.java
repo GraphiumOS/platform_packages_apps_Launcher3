@@ -15,11 +15,15 @@
  */
 package com.android.launcher3.Gfolder;
 
+import android.content.Context;
 import static com.android.launcher3.icons.BitmapInfo.FLAG_THEMED;
 
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 
@@ -47,6 +51,7 @@ final class GfolderRenderer {
     private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Map<ItemInfo, CachedIcon> mIcons = new IdentityHashMap<>();
     private Drawable mGlass;
+    private final Paint mGlassPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     GfolderRenderer(View host) {
         mHost = host;
@@ -86,6 +91,11 @@ final class GfolderRenderer {
     }
 
     private void drawGlass(Canvas canvas, RectF glass) {
+        Path outline = GfolderShape.outline(mHost.getContext(), glass);
+        if (outline != null) {
+            drawShapedGlass(canvas, glass, outline);
+            return;
+        }
         // Loaded again after a theme change, as that recreates the icon view
         if (mGlass == null) {
             mGlass = mHost.getContext().getDrawable(R.drawable.bg_graphium_glass);
@@ -93,6 +103,22 @@ final class GfolderRenderer {
         mGlass.setBounds(Math.round(glass.left), Math.round(glass.top), Math.round(glass.right),
                 Math.round(glass.bottom));
         mGlass.draw(canvas);
+    }
+
+    /** The same glass as bg_graphium_glass, in the shape the user picked for folders. */
+    private void drawShapedGlass(Canvas canvas, RectF glass, Path outline) {
+        Context context = mHost.getContext();
+        mGlassPaint.setStyle(Paint.Style.FILL);
+        mGlassPaint.setColor(0xFF000000);
+        mGlassPaint.setShader(new LinearGradient(glass.right, glass.bottom, glass.left, glass.top,
+                context.getColor(R.color.graphium_glass_fill_start),
+                context.getColor(R.color.graphium_glass_fill_end), Shader.TileMode.CLAMP));
+        canvas.drawPath(outline, mGlassPaint);
+        mGlassPaint.setShader(null);
+        mGlassPaint.setStyle(Paint.Style.STROKE);
+        mGlassPaint.setStrokeWidth(1.25f * mDensity);
+        mGlassPaint.setColor(context.getColor(R.color.graphium_glass_stroke));
+        canvas.drawPath(outline, mGlassPaint);
     }
 
     private void drawItem(Canvas canvas, ItemInfo item, RectF bounds) {

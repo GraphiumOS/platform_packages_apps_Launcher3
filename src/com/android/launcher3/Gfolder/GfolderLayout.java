@@ -102,6 +102,21 @@ public final class GfolderLayout {
         }
     }
 
+    /** Shrinks the places towards the middle of the glass, leaving the glass as it is. */
+    void shrink(float scale) {
+        for (Slot slot : slots) {
+            shrink(slot.hit, scale);
+            shrink(slot.icon, scale);
+        }
+    }
+
+    private void shrink(RectF rect, float scale) {
+        float x = glass.centerX();
+        float y = glass.centerY();
+        rect.set(x + (rect.left - x) * scale, y + (rect.top - y) * scale,
+                x + (rect.right - x) * scale, y + (rect.bottom - y) * scale);
+    }
+
     /** The slot holding an app under the point, or null if it is free space. */
     public Slot appAt(float x, float y) {
         for (Slot slot : slots) {
