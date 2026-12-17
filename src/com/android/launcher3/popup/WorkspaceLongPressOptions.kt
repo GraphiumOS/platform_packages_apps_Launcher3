@@ -48,6 +48,7 @@ import com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_NOTI
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_PASTE_BUTTON_TAP_OR_LONGPRESS
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_SETTINGS_BUTTON_TAP_OR_LONGPRESS
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_WIDGETSTRAY_BUTTON_TAP_OR_LONGPRESS
+import com.android.launcher3.folder.FolderShapeSheet
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.model.data.WorkspaceItemCoordinates
 import com.android.launcher3.model.data.WorkspaceItemInfo
@@ -80,11 +81,13 @@ object WorkspaceLongPressOptions {
             addHomeScreenFilesOptions(ctx)
             addWidgetsOption(ctx)
             addWallpaperOption()
+            addFolderShapeOption()
             addNotificationDotToggle(ctx)
             addAddNewAppsToggle(ctx)
             addAlwaysShowTaskbarToggle(ctx)
         } else {
             addWallpaperOption()
+            addFolderShapeOption()
             addWidgetsOption(ctx)
             addEditHomeScreenOption()
             addAllAppsOption()
@@ -138,6 +141,19 @@ object WorkspaceLongPressOptions {
                 IGNORE,
             ) { ac, _, v ->
                 startWallpaperPicker(ac, v)
+            }
+        )
+    }
+
+    private fun MutableList<PopupData>.addFolderShapeOption() {
+        add(
+            PopupData(
+                R.drawable.ic_create_new_folder,
+                R.string.folder_shape_title,
+                SYSTEM_SHORTCUT,
+                IGNORE,
+            ) { ac, _, _ ->
+                (ac as? Launcher)?.let { FolderShapeSheet(it).show() }
             }
         )
     }

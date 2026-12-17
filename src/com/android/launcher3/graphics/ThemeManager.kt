@@ -37,6 +37,7 @@ import com.android.launcher3.icons.DotRenderer.IconShapeInfo
 import com.android.launcher3.icons.GraphicsUtils.generateIconShape
 import com.android.launcher3.icons.IconShape
 import com.android.launcher3.icons.IconThemeController
+import com.android.launcher3.shapes.FolderShapes
 import com.android.launcher3.shapes.IconShapeModel.Companion.DEFAULT_ICON_RADIUS
 import com.android.launcher3.shapes.ShapesProvider
 import com.android.launcher3.util.DaggerSingletonObject
@@ -94,6 +95,10 @@ constructor(
     val fileShape
         get() = iconState.fileShape
 
+    /** How much the icons of a folder preview have to shrink to fit the folder shape */
+    val folderContentScale
+        get() = iconState.folderContentScale
+
     private val fileShapeDataDelegate = resettableLazy {
         fileShape.createIconShape(DEFAULT_PATH_SIZE_INT)
     }
@@ -106,12 +111,14 @@ constructor(
         lifecycle.addCloseable(overlayChangeHandler.addCallback { verifyIconState() })
 
         val prefListener = LauncherPrefChangeListener {
-            if (it == PREF_ICON_SHAPE.sharedPrefKey) verifyIconState()
+            if (it == PREF_ICON_SHAPE.sharedPrefKey || it == PREF_FOLDER_SHAPE.sharedPrefKey) {
+                verifyIconState()
+            }
         }
-        prefs.addListener(prefListener, PREF_ICON_SHAPE)
+        prefs.addListener(prefListener, PREF_ICON_SHAPE, PREF_FOLDER_SHAPE)
         lifecycle.addCloseable(themePreference.forEach(mainExecutor) { verifyIconState() })
         lifecycle.addCloseable {
-            prefs.removeListener(prefListener, PREF_ICON_SHAPE)
+            prefs.removeListener(prefListener, PREF_ICON_SHAPE, PREF_FOLDER_SHAPE)
             iconState.closeController()
         }
     }
@@ -121,7 +128,10 @@ constructor(
         val oldState = iconState
         if (newState == oldState) return
         val hasThemedChanged =
-            newState.themeCode != oldState.themeCode || newState.isCircle != oldState.isCircle
+            newState.themeCode != oldState.themeCode ||
+                newState.isCircle != oldState.isCircle ||
+                // Folder icons have to be drawn again
+                newState.folderShapeKey != oldState.folderShapeKey
         iconState = newState
         if (hasThemedChanged) {
             // trigger listeners only for theme change, not shape change
@@ -169,9 +179,17 @@ constructor(
             }
 
         val folderRadius = shapeModel?.folderRadiusRatio ?: 1f
+        val folderShapeKey = prefs.get(PREF_FOLDER_SHAPE)
+        val folderShapeOverride = FolderShapes.find(folderShapeKey).create
         val folderShape =
-            if (oldState != null && oldState.folderRadius == folderRadius) {
+            if (
+                oldState != null &&
+                    oldState.folderRadius == folderRadius &&
+                    oldState.folderShapeKey == folderShapeKey
+            ) {
                 oldState.folderShape
+            } else if (folderShapeOverride != null) {
+                folderShapeOverride()
             } else if (folderRadius == 1f) {
                 ShapeDelegate.Circle()
             } else {
@@ -203,6 +221,7 @@ constructor(
             themeController = iconControllerFactory,
             iconShape = iconShape,
             folderShape = folderShape,
+            folderShapeKey = folderShapeKey,
             shapeRadius = shapeModel?.shapeRadius ?: DEFAULT_ICON_RADIUS,
             themeCode = themeCode,
             fileShape = fileShape,
@@ -220,8 +239,10 @@ constructor(
         val folderShape: ShapeDelegate,
         val shapeRadius: Float,
         val fileShape: ShapeDelegate,
+        val folderShapeKey: String = FolderShapes.DEFAULT_KEY,
     ) {
         val iconShapeInfo = IconShapeInfo.fromPath(iconShape.getPath(), DEFAULT_PATH_SIZE_INT)
+        val folderContentScale by lazy { FolderShapes.contentScale(folderShape, iconShape) }
     }
 
     private fun IconState.closeController() {
@@ -239,6 +260,9 @@ constructor(
 
         @JvmField val INSTANCE = DaggerSingletonObject(LauncherAppComponent::getThemeManager)
         @JvmField val PREF_ICON_SHAPE = backedUpItem("icon_shape_model", ShapesProvider.SQUARE_KEY)
+
+        @JvmField
+        val PREF_FOLDER_SHAPE = backedUpItem("folder_shape", FolderShapes.DEFAULT_KEY)
 
         @JvmField val DEFAULT_SHAPE_DELEGATE = pickBestShape(shapeStr = "")
 

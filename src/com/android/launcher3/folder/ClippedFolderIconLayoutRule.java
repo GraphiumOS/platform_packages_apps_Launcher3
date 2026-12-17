@@ -22,6 +22,7 @@ public class ClippedFolderIconLayoutRule {
     private float[] mTmpPoint = new float[2];
 
     private float mAvailableSpace;
+    private float mContentScale = 1f;
     private float mRadius;
     private float mIconSize;
     private boolean mIsRtl;
@@ -42,6 +43,13 @@ public class ClippedFolderIconLayoutRule {
         mIsRtl = rtl;
         mBaselineIconScale = availableSpace / intrinsicIconSize;
         mNumFolderColumns = numFolderColumns;
+    }
+
+    /**
+     * Shrinks the preview towards its center, for folder shapes which would cut the icons.
+     */
+    public void setContentScale(float contentScale) {
+        mContentScale = contentScale;
     }
 
     /**
@@ -164,7 +172,7 @@ public class ClippedFolderIconLayoutRule {
             index = 3;
         }
 
-        float radius = getRadius(curNumItems);
+        float radius = getRadius(curNumItems) * mContentScale;
         double theta = theta0 + index * (2 * Math.PI / curNumItems) * direction;
         float halfIconSize = (mIconSize * scaleForItem(curNumItems, 0)) / 2;
 
@@ -203,7 +211,7 @@ public class ClippedFolderIconLayoutRule {
         } else {
             scale = MIN_SCALE;
         }
-        return scale * mBaselineIconScale;
+        return scale * mBaselineIconScale * mContentScale;
     }
 
     private float radiusDilationForItems(int numItems) {
