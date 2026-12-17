@@ -88,10 +88,8 @@ object FolderShapes {
         val points =
             (2..ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW).flatMap { count ->
                 (0 until count).flatMap { index ->
-                    val params = rule.computePreviewItemDrawingParams(index, count, null)
-                    iconPoints.map { (x, y) ->
-                        (params.transX + x * params.scale) to (params.transY + y * params.scale)
-                    }
+                    val (left, top, scale) = rule.getPreviewPlacement(index, count)
+                    iconPoints.map { (x, y) -> (left + x * scale) to (top + y * scale) }
                 }
             }
 

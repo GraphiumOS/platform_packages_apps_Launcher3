@@ -53,6 +53,15 @@ public class ClippedFolderIconLayoutRule {
     }
 
     /**
+     * The x, y and scale of an icon of the preview, for code outside of this package.
+     */
+    public float[] getPreviewPlacement(int index, int curNumItems) {
+        PreviewItemDrawingParams params =
+                computePreviewItemDrawingParams(index, curNumItems, null);
+        return new float[] {params.transX, params.transY, params.scale};
+    }
+
+    /**
      * Computes positions for icons in Preview.
      *
      * @param index       index of icon in folder
