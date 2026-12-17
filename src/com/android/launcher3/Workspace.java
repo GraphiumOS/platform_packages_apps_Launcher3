@@ -2014,7 +2014,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 if (btv.isDisplaySearchResult()) {
                     dragOptions.preDragEndScale = (float) mAllAppsIconSize / btv.getIconSize();
                 }
-            } else if ((child instanceof Poppable || isFileSystemItem(item))
+            } else if (((child instanceof Poppable && !(child instanceof FolderIcon))
+                    || isFileSystemItem(item))
                     && !dragOptions.isAccessibleDrag && !dragOptions.isMouseDrag) {
                 Popup popup = mLauncher.getPopupControllerForHomeScreenItems()
                         .show(child);
@@ -2617,6 +2618,10 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                         // in its final location
                         onCompleteRunnable = getWidgetResizeFrameRunnable(options,
                                 (LauncherAppWidgetHostView) cell, dropTargetLayout);
+                    } else if (cell instanceof FolderIcon folderIcon
+                            && folderIcon.isLargeFolder()) {
+                        onCompleteRunnable =
+                                () -> folderIcon.getGfolder().showFrame(mLauncher);
                     }
                 } else {
                     if (!returnToOriginalCellToPreventShuffling) {

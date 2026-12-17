@@ -493,10 +493,10 @@ class WorkspaceItemProcessor(
         // Do not trim the folder label, as is was set by the user.
         collection.title = c.title
         if (collection is FolderInfo && c.container == Favorites.CONTAINER_DESKTOP) {
-            // Large (glass) folders: 1x1, 2x2 or 3x3 only.
-            val size = c.spanX.coerceIn(1, 3)
-            collection.spanX = size
-            collection.spanY = size
+            // A Gfolder is 2x2 cells or more, anything less is a one cell folder.
+            val isLarge = c.spanX > 1 && c.spanY > 1
+            collection.spanX = if (isLarge) c.spanX.coerceAtMost(idp.numColumns) else 1
+            collection.spanY = if (isLarge) c.spanY.coerceAtMost(idp.numRows) else 1
         } else {
             collection.spanX = 1
             collection.spanY = 1

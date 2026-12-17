@@ -75,13 +75,18 @@ public class ItemLongClickListener {
         if (!(v.getTag() instanceof ItemInfo)) return false;
 
         launcher.setWaitingForResult(null);
+        if (!v.isInTouchMode() && v instanceof FolderIcon folderIcon
+                && folderIcon.isLargeFolder()) {
+            folderIcon.getGfolder().showFrame(launcher);
+            return true;
+        }
         if (!v.isInTouchMode()) {
             // Keyboard-initiated long click. Do not start a drag.
             return showPopupItemContextMenu(launcher, v, (ItemInfo) v.getTag());
         }
         if (v instanceof FolderIcon && ((FolderIcon) v).isLargeFolder()) {
-            // Large folder: show resize handles. Long-press the frame body to move it.
-            com.android.launcher3.folder.FolderResizeFrame.show(launcher, (FolderIcon) v);
+            // Drags the app under the finger, or the folder itself from its free space
+            ((FolderIcon) v).getGfolder().onLongClick(launcher);
             return true;
         }
         beginDrag(v, launcher, (ItemInfo) v.getTag(), new DragOptions());
@@ -185,7 +190,7 @@ public class ItemLongClickListener {
             popupController = ShortcutUtil.supportsShortcuts(item)
                     ? launcher.getPopupControllerForAppIcons()
                     : launcher.getPopupControllerForHomeScreenItems();
-        } else if (host instanceof FolderIcon || host instanceof AppPairIcon
+        } else if (host instanceof AppPairIcon
                 || host instanceof LauncherAppWidgetHostView) {
             popupController = launcher.getPopupControllerForHomeScreenItems();
         }

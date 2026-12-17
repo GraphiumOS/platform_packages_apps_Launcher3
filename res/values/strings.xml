@@ -343,11 +343,6 @@
     <string name="uninstall_system_app_text">This is a system app and can\'t be uninstalled.</string>
 
     <!-- Default folder title -->
-    <string name="folder_edit">Edit</string>
-    <string name="folder_size_small">Size: Small (1×1)</string>
-    <string name="folder_size_medium">Size: Medium (2×2)</string>
-    <string name="folder_size_large">Size: Large (3×3)</string>
-    <string name="folder_size_no_space">Not enough space for this size</string>
     <string name="folder_hint_text">Edit Name</string>
     <string name="paginate_left">Paginate left</string>
     <string name="paginate_right">Paginate right</string>

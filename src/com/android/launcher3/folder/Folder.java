@@ -94,6 +94,8 @@ import com.android.launcher3.composelib.components.Direction;
 import com.android.launcher3.dagger.LauncherComponentProvider;
 import com.android.launcher3.dragndrop.DragController.DragSessionListener;
 import com.android.launcher3.dragndrop.DragOptions;
+import com.android.launcher3.graphics.DragPreviewProvider;
+import com.android.launcher3.dragndrop.DraggableView;
 import com.android.launcher3.dragndrop.ResizeParams;
 import com.android.launcher3.dragndrop.SystemDragItemInfo;
 import com.android.launcher3.dragndrop.SystemDragItemInfo.ItemInfoPayload;
@@ -338,7 +340,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     public int getBackgroundColor() {
         if (mFolderIcon != null && mFolderIcon.isLargeFolder()) {
-            return 0x40FFFFFF;
+            return getContext().getColor(R.color.graphium_glass_fill_start);
         }
         if (BlurBackgroundHelper.Companion.isHomescreenBlurFlagEnabled()) {
             boolean useFolderBlurFallback = !mBlurBackgroundHelper.isBlurEnabled()
@@ -483,6 +485,21 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
             callBeginDragShared(v, options);
         }
         return true;
+    }
+
+    /**
+     * Drags an app of this folder that is shown by the folder icon itself, so that the folder does
+     * not have to be open.
+     */
+    public void startDragFromIcon(View proxy, DraggableView draggableView,
+            DragPreviewProvider previewProvider, ItemInfo item, DragOptions options) {
+        Launcher launcher = mLauncherDelegate.getLauncher();
+        if (launcher == null || !getIsLauncherDraggingEnabled()) return;
+        mEmptyCellRank = item.rank;
+        mCurrentDragView = getViewForInfo(item);
+        addDragSessionListener(options);
+        launcher.getWorkspace().beginDragShared(
+                proxy, draggableView, this, item, previewProvider, options);
     }
 
     @Override
@@ -1297,6 +1314,10 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
                     && target != this) {
                 replaceFolderWithFinalItem();
             }
+        } else if (mFolderIcon.isLargeFolder() && !mContent.areViewsBound()) {
+            // Dragged from the icon, there are no views to restore
+            executeWithContentUpdateSuppressed(
+                    () -> mFolderIcon.onDrop(d, true /* itemReturnedOnFailedDrop */));
         } else {
             // The drag failed, we need to return the item to the folder
             ItemInfo info = d.dragInfo;

@@ -664,14 +664,14 @@ private fun AdditionalSettingsScreen(
                                 borderEnabled = true
                                 animationEnabled = true
                                 dockStyle = HotseatDockHelper.STYLE_GLASS_FROST
-                                cornerRadiusDp = 28
+                                cornerRadiusDp = 32
                                 opacityPercent = 72
                                 borderWidthLevel = 1
                                 prefs.put(LauncherPrefs.DOCK_WRAPPER_ENABLED, true)
                                 prefs.put(LauncherPrefs.DOCK_BORDER_ENABLED, true)
                                 prefs.put(LauncherPrefs.DOCK_ANIMATION_ENABLED, true)
                                 prefs.put(LauncherPrefs.DOCK_STYLE, HotseatDockHelper.STYLE_GLASS_FROST)
-                                prefs.put(LauncherPrefs.DOCK_CORNER_RADIUS_DP, 28)
+                                prefs.put(LauncherPrefs.DOCK_CORNER_RADIUS_DP, 32)
                                 prefs.put(LauncherPrefs.DOCK_OPACITY_PERCENT, 72)
                                 prefs.put(LauncherPrefs.DOCK_BORDER_WIDTH_LEVEL, 1)
                             }

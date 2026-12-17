@@ -94,7 +94,8 @@ public class LauncherDelegate {
                         // We add the child after removing the folder to prevent both from existing
                         // at the same time in the CellLayout.  We need to add the new item with
                         // addInScreenFromBind() to ensure that hotseat items are placed correctly.
-                        mLauncher.getWorkspace().addInScreenFromBind(newIcon, info);
+                        // The app takes one cell, where the folder may have covered several
+                        mLauncher.getWorkspace().addInScreenFromBind(newIcon, finalItem);
 
                         // Focus the newly created child
                         newIcon.requestFocus();

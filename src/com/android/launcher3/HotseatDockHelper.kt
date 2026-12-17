@@ -27,8 +27,10 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import android.util.TypedValue
 import android.view.View
@@ -36,6 +38,7 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import androidx.core.graphics.ColorUtils
 import com.android.launcher3.celllayout.CellLayoutLayoutParams
+import com.android.launcher3.views.ActivityContext
 
 /**
  * GraphiumOS helper that draws the redesigned floating dock wrapper & optional border
@@ -60,12 +63,15 @@ class HotseatDockHelper(private val hotseat: Hotseat) {
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
+    // The glass of folders, used by the default style
+    private var glass: Drawable? = null
+    private val cellBounds = Rect()
+    private val iconBounds = Rect()
+
     // Cached pixel dimensions
     private var density = 0f
-    private var hPadPx = 0f
-    private var vPadPx = 0f
+    private var paddingPx = 0f
     private var minEdgeInsetPx = 0f
-    private var minVertInsetPx = 0f
 
     // Preference state
     private var wrapperEnabled = true
@@ -114,10 +120,8 @@ class HotseatDockHelper(private val hotseat: Hotseat) {
         val d = context.resources.displayMetrics.density
         if (d != density) {
             density = d
-            hPadPx = 4f * d
-            vPadPx = 4f * d
+            paddingPx = 12f * d
             minEdgeInsetPx = 8f * d
-            minVertInsetPx = 4f * d
             cacheDirty = true
         }
     }
@@ -218,6 +222,17 @@ class HotseatDockHelper(private val hotseat: Hotseat) {
         val surfaceContainerHigh = context.getColor(R.color.materialColorSurfaceContainerHigh)
         val outlineColor = context.getColor(R.color.materialColorOutline)
         cachedPrimaryColor = primaryColor
+
+        // Exactly the folder's glass: the dock's radius, opacity and border settings do not
+        // change it
+        glass =
+            if (dockStyle == STYLE_GLASS_FROST) {
+                context.getDrawable(R.drawable.bg_graphium_glass)!!.mutate().apply {
+                    setBounds(0, 0, width.toInt(), height.toInt())
+                }
+            } else {
+                null
+            }
 
         // Fill paint cache
         val baseFillColor =
@@ -320,22 +335,36 @@ class HotseatDockHelper(private val hotseat: Hotseat) {
         val containerAlpha = icons.alpha
         if (containerAlpha <= 0.01f) return
 
-        val baseLeft: Float
-        val baseRight: Float
-        val baseTop: Float
-        val baseBottom: Float
-
-        if (hotseat.isHasVerticalHotseat) {
-            baseLeft = (icons.left - vPadPx).coerceAtLeast(minVertInsetPx)
-            baseRight = (icons.right + vPadPx).coerceAtMost(hotseat.width - minVertInsetPx)
-            baseTop = (icons.top - hPadPx).coerceAtLeast(minEdgeInsetPx)
-            baseBottom = (icons.bottom + hPadPx).coerceAtMost(hotseat.height - minEdgeInsetPx)
-        } else {
-            baseLeft = (icons.left - hPadPx).coerceAtLeast(minEdgeInsetPx)
-            baseRight = (icons.right + hPadPx).coerceAtMost(hotseat.width - minEdgeInsetPx)
-            baseTop = (icons.top - vPadPx).coerceAtLeast(0f)
-            baseBottom = (icons.bottom + vPadPx).coerceAtMost(hotseat.height.toFloat())
+        // The bounds of the icons in the first and last cells, then the same space around them
+        val activity: ActivityContext = ActivityContext.lookupContext(context)
+        val iconSize = activity.deviceProfile.workspaceProfile.iconSizePx
+        hotseat.cellToRect(0, 0, 1, 1, cellBounds)
+        var topInCell = (cellBounds.height() - iconSize) / 2
+        val firstIcon = icons.getChildAt(0)
+        if (firstIcon is BubbleTextView) {
+            firstIcon.getIconBounds(iconBounds)
+            topInCell = iconBounds.top
         }
+        val iconLeft = cellBounds.left + (cellBounds.width() - iconSize) / 2f
+        val iconTop = (cellBounds.top + topInCell).toFloat()
+        hotseat.cellToRect(hotseat.countX - 1, hotseat.countY - 1, 1, 1, cellBounds)
+        val iconRight = cellBounds.right - (cellBounds.width() - iconSize) / 2f
+        val iconBottom = (cellBounds.top + topInCell + iconSize).toFloat()
+
+        // Less than asked for only where the hotseat has no more room, and then on all sides
+        val padding =
+            minOf(
+                    paddingPx,
+                    iconLeft - minEdgeInsetPx,
+                    hotseat.width - minEdgeInsetPx - iconRight,
+                    minOf(iconTop, hotseat.height - iconBottom),
+                )
+                .coerceAtLeast(0f)
+
+        val baseLeft = iconLeft - padding
+        val baseRight = iconRight + padding
+        val baseTop = iconTop - padding
+        val baseBottom = iconBottom + padding
 
         val width = baseRight - baseLeft
         val height = baseBottom - baseTop
@@ -350,7 +379,11 @@ class HotseatDockHelper(private val hotseat: Hotseat) {
             canvas.scale(dockScale, dockScale, width * 0.5f, height * 0.5f)
         }
 
-        if (wrapperEnabled) {
+        val glassDrawable = glass
+        if (wrapperEnabled && glassDrawable != null) {
+            glassDrawable.alpha = (255 * alphaScale).toInt().coerceIn(0, 255)
+            glassDrawable.draw(canvas)
+        } else if (wrapperEnabled) {
             fillPaint.alpha = (cachedBaseFillAlpha * alphaScale).toInt().coerceIn(0, 255)
             canvas.drawRoundRect(localDockRect, cachedRadiusPx, cachedRadiusPx, fillPaint)
 
@@ -376,12 +409,14 @@ class HotseatDockHelper(private val hotseat: Hotseat) {
             val borderAlpha =
                 (cachedBaseBorderAlpha + (borderGlowProgress * 60f).toInt()).coerceAtMost(255)
             borderPaint.alpha = (borderAlpha * alphaScale).toInt().coerceIn(0, 255)
-            canvas.drawRoundRect(
-                localStrokeRect,
-                cachedStrokeRadiusPx,
-                cachedStrokeRadiusPx,
-                borderPaint,
-            )
+            if (glassDrawable == null || !wrapperEnabled) {
+                canvas.drawRoundRect(
+                    localStrokeRect,
+                    cachedStrokeRadiusPx,
+                    cachedStrokeRadiusPx,
+                    borderPaint,
+                )
+            }
         }
 
         canvas.restoreToCount(saveCount)

@@ -16,7 +16,6 @@
 
 package com.android.launcher3.folder;
 
-import static com.android.launcher3.icons.BitmapInfo.FLAG_THEMED;
 import static com.android.launcher3.UtilitiesKt.drawWorkspaceItemSelectionHighlight;
 import static com.android.launcher3.folder.ClippedFolderIconLayoutRule.ICON_OVERLAP_FACTOR;
 import static com.android.launcher3.folder.ClippedFolderIconLayoutRule.MAX_NUM_ITEMS_IN_PREVIEW;
@@ -33,10 +32,7 @@ import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import com.android.internal.graphics.drawable.BackgroundBlurDrawable;
-import com.android.systemui.shared.system.BlurUtils;
 import android.graphics.Paint;
-import android.graphics.RectF;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
@@ -61,7 +57,6 @@ import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.DropTarget.DragObject;
 import com.android.launcher3.Flags;
 import com.android.launcher3.Launcher;
-import com.android.launcher3.ShortcutAndWidgetContainer;
 import com.android.launcher3.LauncherSettings;
 import com.android.launcher3.OnAlarmListener;
 import com.android.launcher3.R;
@@ -105,7 +100,6 @@ import com.android.launcher3.views.FloatingIconViewCompanion;
 import com.android.launcher3.widget.PendingAddShortcutInfo;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
@@ -310,7 +304,9 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                     ? Objects.requireNonNullElse(systemDragItem.getItemTypeHint(), item.itemType)
                     : item.itemType;
 
-        return (willAcceptItemType(itemType) && item != mInfo && !mFolder.isOpen());
+        return (willAcceptItemType(itemType) && item != mInfo && !mFolder.isOpen()
+                // One of its own apps being moved always has room
+                && !(isLargeFolder() && mGfolder.isFull() && item.container != mInfo.id));
     }
 
     public boolean acceptDrop(ItemInfo dragInfo) {
@@ -327,7 +323,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             animate().scaleX(1.08f).scaleY(1.08f).setDuration(150).start();
         }
         mOpenAlarm.setOnAlarmListener(mOnOpenListener);
-        if (SPRING_LOADING_ENABLED &&
+        if (SPRING_LOADING_ENABLED && !isLargeFolder() &&
                 ((dragInfo instanceof WorkspaceItemFactory)
                         || (dragInfo instanceof PendingAddShortcutInfo)
                         || Folder.willAccept(dragInfo))) {
@@ -348,9 +344,14 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     public void performCreateAnimation(final ItemInfo destInfo, final View destView,
             final ItemInfo srcInfo, final DragObject d, Rect dstRect,
             float scaleRelativeToDragLayer) {
+        if (mInfo.container == LauncherSettings.Favorites.CONTAINER_DESKTOP
+                && mGfolder.expandToMinimum()) {
+            getFolder().addFolderContent(destInfo);
+            mGfolder.onDrop(srcInfo, d, false /* returned */);
+            return;
+        }
         prepareCreateAnimation(destView);
         getFolder().addFolderContent(destInfo);
-        post(this::autoUpsizeToMedium);
         // This will animate the first item from it's position as an icon into its
         // position as the first item in the preview
         mPreviewItemManager.createFirstItemAnimation(false /* reverse */, null)
@@ -378,9 +379,8 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     private void onDrop(final ItemInfo item, DragObject d, Rect finalRect,
             float scaleRelativeToDragLayer, int index, boolean itemReturnedOnFailedDrop) {
         if (isLargeFolder()) {
-            animate().cancel();
-            setScaleX(1f);
-            setScaleY(1f);
+            mGfolder.onDrop(item, d, itemReturnedOnFailedDrop);
+            return;
         }
         item.cellX = -1;
         item.cellY = -1;
@@ -655,7 +655,9 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             drawWorkspaceItemSelectionHighlight(canvas, this);
         }
         if (isLargeFolder()) {
-            drawLargeFolder(canvas);
+            if (mBackgroundIsVisible) {
+                mGfolder.draw(canvas);
+            }
             return;
         }
         super.dispatchDraw(canvas);
@@ -752,6 +754,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
      */
     public void updatePreviewItems(Predicate<ItemInfo> itemCheck) {
         mPreviewItemManager.updatePreviewItems(itemCheck);
+        mGfolder.onIconsChanged();
     }
 
     public void onItemsChanged(boolean animate) {
@@ -768,205 +771,33 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         setContentDescription(getAccessiblityTitle(title));
     }
 
-    // ---- Large glass folder (2x2 / 3x3) ----
-    private final RectF mLargeRect = new RectF();
-    private final Paint mGlassPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final List<RectF> mSlotRects = new ArrayList<>();
-    private final List<ItemInfo> mSlotItems = new ArrayList<>();
-    private float mLastTouchX, mLastTouchY;
-    private BackgroundBlurDrawable mBlurDrawable;
+    private final com.android.launcher3.Gfolder.Gfolder mGfolder =
+            new com.android.launcher3.Gfolder.Gfolder(this);
+
+    public com.android.launcher3.Gfolder.Gfolder getGfolder() {
+        return mGfolder;
+    }
+
+    /** Whether this is a folder of 2x2 cells or more, which {@link #getGfolder()} runs. */
+    public boolean isLargeFolder() {
+        return mGfolder.isActive();
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        mGfolder.onAttached();
+    }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        mBlurDrawable = null;
-    }
-
-    /** Converts a freshly made 1x1 folder into a 2x2 one when there is room. */
-    private void autoUpsizeToMedium() {
-        if (mInfo == null || mInfo.spanX != 1
-                || mInfo.container != LauncherSettings.Favorites.CONTAINER_DESKTOP
-                || !(getParent() instanceof ShortcutAndWidgetContainer)
-                || !(getParent().getParent() instanceof CellLayout)) {
-            return;
-        }
-        CellLayout cl = (CellLayout) getParent().getParent();
-        CellLayoutLayoutParams lp = (CellLayoutLayoutParams) getLayoutParams();
-        cl.markCellsAsUnoccupiedForView(this);
-        if (mInfo.cellX + 2 <= cl.getCountX() && mInfo.cellY + 2 <= cl.getCountY()
-                && cl.isRegionVacant(mInfo.cellX, mInfo.cellY, 2, 2)) {
-            mInfo.spanX = 2;
-            mInfo.spanY = 2;
-            lp.cellHSpan = 2;
-            lp.cellVSpan = 2;
-            Launcher.getLauncher(getContext()).getModelWriter().modifyItemInDatabase(mInfo,
-                    mInfo.container, mInfo.screenId, mInfo.cellX, mInfo.cellY, 2, 2);
-            ((ShortcutAndWidgetContainer) getParent()).measureChild(this);
-        }
-        cl.markCellsAsOccupiedForView(this);
-        requestLayout();
-        invalidate();
-    }
-
-    public boolean isLargeFolder() {
-        return mInfo != null && mInfo.spanX > 1 && mInfo.container
-                == LauncherSettings.Favorites.CONTAINER_DESKTOP;
-    }
-
-    private List<WorkspaceItemInfo> sortedApps() {
-        List<WorkspaceItemInfo> apps = new ArrayList<>(mInfo.getAppContents());
-        Collections.sort(apps, (a, b) -> Integer.compare(a.rank, b.rank));
-        return apps;
-    }
-
-    /** Distributes apps over cells: one app per cell first, then 3 more per cell from the end. */
-    static List<List<WorkspaceItemInfo>> buildCellGroups(List<WorkspaceItemInfo> apps, int slots) {
-        List<List<WorkspaceItemInfo>> groups = new ArrayList<>();
-        for (int i = 0; i < slots; i++) groups.add(new ArrayList<>());
-        int c = apps.size();
-        for (int i = 0; i < Math.min(c, slots); i++) groups.get(i).add(apps.get(i));
-        int idx = slots;
-        for (int cell = slots - 1; cell >= 0 && idx < c; cell--) {
-            for (int k = 0; k < 3 && idx < c; k++) groups.get(cell).add(apps.get(idx++));
-        }
-        return groups;
-    }
-
-    /** Whether a square folder of the given size can hold all apps. */
-    public boolean canHoldAt(int size) {
-        return size * size * 4 >= mInfo.getContents().size();
-    }
-
-    /**
-     * Resizes this folder to size x size anchored at (cx, cy) if it fits. Apps regroup
-     * automatically since the layout is derived from the size.
-     */
-    public boolean resizeTo(int cx, int cy, int size) {
-        if (mInfo == null || !(getParent() instanceof ShortcutAndWidgetContainer)
-                || !(getParent().getParent() instanceof CellLayout)
-                || size < 1 || size > 3 || !canHoldAt(size)) {
-            return false;
-        }
-        CellLayout cl = (CellLayout) getParent().getParent();
-        CellLayoutLayoutParams lp = (CellLayoutLayoutParams) getLayoutParams();
-        cl.markCellsAsUnoccupiedForView(this);
-        boolean fits = cx >= 0 && cy >= 0 && cx + size <= cl.getCountX()
-                && cy + size <= cl.getCountY() && cl.isRegionVacant(cx, cy, size, size);
-        if (fits) {
-            mInfo.cellX = cx;
-            mInfo.cellY = cy;
-            mInfo.spanX = size;
-            mInfo.spanY = size;
-            lp.setCellX(cx);
-            lp.setCellY(cy);
-            lp.setTmpCellX(cx);
-            lp.setTmpCellY(cy);
-            lp.cellHSpan = size;
-            lp.cellVSpan = size;
-            Launcher.getLauncher(getContext()).getModelWriter().modifyItemInDatabase(mInfo,
-                    mInfo.container, mInfo.screenId, cx, cy, size, size);
-            ((ShortcutAndWidgetContainer) getParent()).measureChild(this);
-        }
-        cl.markCellsAsOccupiedForView(this);
-        requestLayout();
-        invalidate();
-        return fits;
-    }
-
-    private void drawIconIn(Canvas canvas, WorkspaceItemInfo wii, RectF r) {
-        Drawable d = wii.newIcon(getContext(), FLAG_THEMED);
-        d.setBounds((int) r.left, (int) r.top, (int) r.right, (int) r.bottom);
-        d.draw(canvas);
-    }
-
-    private void drawLargeFolder(Canvas canvas) {
-        int n = mInfo.spanX;
-        float pad = getResources().getDisplayMetrics().density * 4;
-        mLargeRect.set(pad, pad, getWidth() - pad, getHeight() - pad);
-        float radius = Math.min(mLargeRect.width(), mLargeRect.height()) * 0.18f;
-
-        // Real background blur of the wallpaper behind the tile.
-        if (mBlurDrawable == null && isAttachedToWindow() && getViewRootImpl() != null
-                && BlurUtils.supportsBlursOnWindows()) {
-            mBlurDrawable = getViewRootImpl().createBackgroundBlurDrawable();
-        }
-        if (mBlurDrawable != null) {
-            mBlurDrawable.setBounds((int) mLargeRect.left, (int) mLargeRect.top,
-                    (int) mLargeRect.right, (int) mLargeRect.bottom);
-            mBlurDrawable.setBlurRadius(60);
-            mBlurDrawable.setCornerRadius(radius);
-            mBlurDrawable.draw(canvas);
-        }
-
-        // Glass: translucent fill, top highlight, thin edge.
-        mGlassPaint.setStyle(Paint.Style.FILL);
-        mGlassPaint.setColor(0x38FFFFFF);
-        canvas.drawRoundRect(mLargeRect, radius, radius, mGlassPaint);
-        mGlassPaint.setStyle(Paint.Style.STROKE);
-        mGlassPaint.setStrokeWidth(getResources().getDisplayMetrics().density);
-        mGlassPaint.setColor(0x70FFFFFF);
-        canvas.drawRoundRect(mLargeRect, radius, radius, mGlassPaint);
-
-        // Slots (no labels). Every cell gets one app first; extra apps stack (up to 4 per cell)
-        // starting from the last cell and moving backwards.
-        mSlotRects.clear();
-        mSlotItems.clear();
-        float inner = Math.min(mLargeRect.width(), mLargeRect.height()) * 0.08f;
-        float cell = (Math.min(mLargeRect.width(), mLargeRect.height()) - inner * 2) / n;
-        float gap = cell * 0.14f;
-        int slots = n * n;
-        List<List<WorkspaceItemInfo>> groups = buildCellGroups(sortedApps(), slots);
-        for (int i = 0; i < slots; i++) {
-            List<WorkspaceItemInfo> g = groups.get(i);
-            if (g.isEmpty()) continue;
-            int row = i / n, col = i % n;
-            float l = mLargeRect.left + inner + col * cell + gap / 2;
-            float t = mLargeRect.top + inner + row * cell + gap / 2;
-            float sz = cell - gap;
-            if (g.size() == 1) {
-                RectF r = new RectF(l, t, l + sz, t + sz);
-                drawIconIn(canvas, g.get(0), r);
-                mSlotRects.add(r);
-                mSlotItems.add(g.get(0));
-                continue;
-            }
-            mGlassPaint.setStyle(Paint.Style.FILL);
-            mGlassPaint.setColor(0x30FFFFFF);
-            canvas.drawRoundRect(l, t, l + sz, t + sz, sz * 0.25f, sz * 0.25f, mGlassPaint);
-            float h = sz / 2;
-            for (int k = 0; k < g.size(); k++) {
-                float m = h * 0.1f;
-                RectF mini = new RectF(l + (k % 2) * h + m, t + (k / 2) * h + m,
-                        l + (k % 2 + 1) * h - m, t + (k / 2 + 1) * h - m);
-                drawIconIn(canvas, g.get(k), mini);
-                mSlotRects.add(mini);
-                mSlotItems.add(g.get(k));
-            }
-        }
-        drawDot(canvas);
-    }
-
-    /** Returns the app under the last touch of a large folder, or null (open the folder). */
-    public WorkspaceItemInfo getTappedApp() {
-        if (!isLargeFolder()) return null;
-        WorkspaceItemInfo nearest = null;
-        float best = Float.MAX_VALUE;
-        for (int i = 0; i < mSlotRects.size(); i++) {
-            if (!(mSlotItems.get(i) instanceof WorkspaceItemInfo wii)) continue;
-            RectF r = mSlotRects.get(i);
-            if (r.contains(mLastTouchX, mLastTouchY)) return wii;
-        }
-        // Touch landed in empty area/gap: open (pop up) the folder instead of launching an app.
-        return null;
+        mGfolder.onDetached();
     }
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (event.getActionMasked() == MotionEvent.ACTION_DOWN
-                || event.getActionMasked() == MotionEvent.ACTION_UP) {
-            mLastTouchX = event.getX();
-            mLastTouchY = event.getY();
-        }
+        mGfolder.onTouchEvent(event);
         return onDelegateTouchEvent(event);
     }
 

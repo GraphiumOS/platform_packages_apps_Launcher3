@@ -24,6 +24,7 @@ import static com.android.launcher3.MotionEventsUtils.isTrackpadMultiFingerSwipe
 import static com.android.launcher3.Utilities.shouldEnableMouseInteractionChanges;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_SWIPE_DOWN_WORKSPACE_NOTISHADE_OPEN;
 
+import android.app.StatusBarManager;
 import android.graphics.PointF;
 import android.view.InputDevice;
 import android.view.MotionEvent;
@@ -40,6 +41,9 @@ import java.util.function.Supplier;
 
 /**
  * Handles touch events for the system status bar.
+ * <p>
+ * A swipe down that starts in the left half of the screen opens notifications and one that starts
+ * in the right half opens quick settings.
  * <p>
  * This controller intercepts touch events and, after a vertical drag gesture exceeds the system
  * touch slop, forwards them to the System UI. Events occurring before the touch slop are also
@@ -65,6 +69,7 @@ public class StatusBarTouchController implements TouchController {
 
     /* If {@code false}, this controller should not handle the input {@link MotionEvent}.*/
     private boolean mCanIntercept;
+    private boolean mOpensQuickSettings;
 
     public StatusBarTouchController(BaseActivity l, Supplier<Boolean> isEnabledCheck) {
         mLauncher = l;
@@ -94,6 +99,7 @@ public class StatusBarTouchController implements TouchController {
                 return false;
             }
             mDownEvent.set(ev.getX(), ev.getY());
+            mOpensQuickSettings = ev.getX() > mLauncher.getDragLayer().getWidth() / 2f;
         }
         if (!mCanIntercept) {
             cleanupAfterGesture();
@@ -106,7 +112,12 @@ public class StatusBarTouchController implements TouchController {
             float dy = ev.getY() - mDownEvent.y;
             float dx = ev.getX() - mDownEvent.x;
             if (dy > mTouchSlop && dy > Math.abs(dx)) {
-                if (!mEventDispatcher.hasConsumer()) {
+                if (mOpensQuickSettings) {
+                    // SystemUI would open notifications for these events, so ask for quick
+                    // settings instead of forwarding them
+                    mLauncher.asContext().getSystemService(StatusBarManager.class)
+                            .expandSettingsPanel();
+                } else if (!mEventDispatcher.hasConsumer()) {
                     mEventDispatcher.setConsumer(this::dispatchTouchEvent);
                 }
                 return true;

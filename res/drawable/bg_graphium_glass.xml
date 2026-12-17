@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same glass as the Graphium Glass Horizon widget, used by folders and the dock. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="135"
+        android:endColor="@color/graphium_glass_fill_end"
+        android:startColor="@color/graphium_glass_fill_start"
+        android:type="linear" />
+    <stroke
+        android:width="1.25dp"
+        android:color="@color/graphium_glass_stroke" />
+    <corners android:radius="32dp" />
+</shape>
