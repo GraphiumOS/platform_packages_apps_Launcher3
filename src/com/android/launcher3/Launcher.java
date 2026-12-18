@@ -105,6 +105,7 @@ import android.animation.Animator;
 import android.animation.AnimatorSet;
 import android.animation.ValueAnimator;
 import android.annotation.TargetApi;
+import android.app.KeyguardManager;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
 import android.content.ActivityNotFoundException;
@@ -160,6 +161,7 @@ import com.android.launcher3.allapps.AllAppsTransitionController;
 import com.android.launcher3.allapps.DiscoveryBounce;
 import com.android.launcher3.anim.AnimationSuccessListener;
 import com.android.launcher3.anim.PropertyListBuilder;
+import com.android.launcher3.anim.UnlockZoomAnimator;
 import com.android.launcher3.apppairs.AppPairIcon;
 import com.android.launcher3.celllayout.CellPosMapper;
 import com.android.launcher3.celllayout.CellPosMapper.CellPos;
@@ -1456,7 +1458,18 @@ public class Launcher extends StatefulActivity<LauncherState>
         }
     }
 
-    private final ScreenOnListener mScreenOnListener = this::onScreenOnChanged;
+    private final ScreenOnListener mScreenOnListener = new ScreenOnListener() {
+        @Override
+        public void onScreenOnChanged(boolean isOn) {
+            Launcher.this.onScreenOnChanged(isOn);
+        }
+
+        @Override
+        public void onUserPresent() {
+            // The home screen grows into place when the device is unlocked
+            UnlockZoomAnimator.play(mWorkspace);
+        }
+    };
 
     @Override
     public void onDetachedFromWindow() {
@@ -1975,6 +1988,15 @@ public class Launcher extends StatefulActivity<LauncherState>
                 onUiChangedWhileSleeping();
             }
             mStateManager.goToState(NORMAL);
+        }
+        // While the device sleeps the home screen waits small, to grow at the unlock. If it is
+        // not locked when the screen comes on, there is no unlock to wait for
+        if (!isOn) {
+            if (isInState(NORMAL)) {
+                UnlockZoomAnimator.prepare(mWorkspace);
+            }
+        } else if (!UnlockZoomAnimator.isLocked(getSystemService(KeyguardManager.class))) {
+            UnlockZoomAnimator.reset(mWorkspace);
         }
     }
 
