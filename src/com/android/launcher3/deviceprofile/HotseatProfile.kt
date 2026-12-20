@@ -342,6 +342,26 @@ data class HotseatProfile(
                     numShownHotseatIconsParam = displayOptionSpec.numShownHotseatIcons,
                 )
 
+            val iconSize = workspaceProfile.iconSizePx
+            val cellHeight = ceil(iconSize * ICON_OVERLAP_FACTOR).toInt()
+            // Without a search bar below it, the dock's background is as far from the bottom as
+            // from the sides (see HotseatDockHelper). Where the icons start is only known now that
+            // the hotseat's width is, and the background reaches equally far down and sideways.
+            val barBottomSpacePx =
+                if (
+                    hotseatProfileInitialValues.qsbHeight == 0 &&
+                        !isVerticalBarLayout &&
+                        !deviceProperties.taskbarConfiguration.isTaskbarPresent
+                ) {
+                    val iconStart = (deviceProperties.widthPx - hotseatWithBorderAndSpace.widthPx) / 2
+                    val navigationBar =
+                        if (deviceProperties.deviceConfiguration.isGestureMode) 0
+                        else deviceProperties.insets.bottom
+                    navigationBar + iconStart + (cellHeight - iconSize) / 2
+                } else {
+                    hotseatProfileInitialValues.barBottomSpacePx
+                }
+
             return HotseatProfile(
                 areNavButtonsInline = hotseatProfileInitialValues.areNavButtonsInline,
                 navButtonsLayoutWidthPx = hotseatProfileInitialValues.navButtonsLayoutWidthPx,
@@ -356,9 +376,9 @@ data class HotseatProfile(
                 qsbVisualHeight = hotseatProfileInitialValues.qsbVisualHeight,
                 minIconSpacePx = hotseatProfileInitialValues.minIconSpacePx,
                 maxIconSpacePx = hotseatProfileInitialValues.maxIconSpacePx,
-                barBottomSpacePx = hotseatProfileInitialValues.barBottomSpacePx,
+                barBottomSpacePx = barBottomSpacePx,
                 qsbSpace = hotseatProfileInitialValues.qsbSpace,
-                cellHeightPx = ceil(workspaceProfile.iconSizePx * ICON_OVERLAP_FACTOR).toInt(),
+                cellHeightPx = cellHeight,
                 barSizePx =
                     calculateHotseatBarSizePx(
                         hotseatIconSizePx = workspaceProfile.iconSizePx,
@@ -366,7 +386,7 @@ data class HotseatProfile(
                         isVerticalBarLayout = isVerticalBarLayout,
                         barWorkspaceSpacePx = hotseatProfileInitialValues.barWorkspaceSpacePx,
                         qsbVisualHeight = hotseatProfileInitialValues.qsbVisualHeight,
-                        barBottomSpacePx = hotseatProfileInitialValues.barBottomSpacePx,
+                        barBottomSpacePx = barBottomSpacePx,
                         qsbSpace = hotseatProfileInitialValues.qsbSpace,
                         isQsbInline = hotseatProfileInitialValues.isQsbInline,
                     ),

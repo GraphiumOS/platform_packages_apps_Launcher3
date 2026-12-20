@@ -24,8 +24,10 @@ import com.android.launcher3.deviceprofile.parser.DeviceTypedMap.INDEX_DEFAULT
 import com.android.launcher3.deviceprofile.parser.DeviceTypedMap.INDEX_LANDSCAPE
 import com.android.launcher3.deviceprofile.parser.DeviceTypedMap.INDEX_TWO_PANEL_LANDSCAPE
 import com.android.launcher3.deviceprofile.parser.DeviceTypedMap.INDEX_TWO_PANEL_PORTRAIT
+import com.android.launcher3.folder.ClippedFolderIconLayoutRule.ICON_OVERLAP_FACTOR
 import com.android.launcher3.responsive.CalculatedCellSpec
 import com.android.launcher3.responsive.CalculatedHotseatSpec
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -89,6 +91,8 @@ data class HotseatProfileInitialValues(
             isVerticalBarLayout: Boolean,
             responsiveWorkspaceCellSpec: CalculatedCellSpec,
             showQsbInHotseat: Boolean,
+            /** From the screen's side to the first dock icon; 0 in the vertical layout. */
+            dockIconStartPx: Int,
         ): HotseatProfileInitialValues {
 
             val isQsbInline: Boolean
@@ -151,16 +155,23 @@ data class HotseatProfileInitialValues(
 
             var barBottomSpacePx = 0
             if (qsbHeight == 0 && !isVerticalBarLayout) {
-                // No QSB below dock: keep the dock tight right above the gesture pill (or nav bar).
+                // No QSB below dock: the dock's background is as far from the bottom as from the
+                // sides. It reaches up to this far around the icons (see HotseatDockHelper).
                 qsbSpace = 0
-                val navClearance =
-                    if (deviceProperties.deviceConfiguration.isGestureMode) {
-                        deviceProperties.insets.bottom
-                    } else {
-                        deviceProperties.insets.bottom +
-                            Math.round(10f * res.displayMetrics.density)
-                    }
-                barBottomSpacePx = max(hotseatBarBottomSpace, navClearance)
+                val density = res.displayMetrics.density
+                // Enough for the background to clear the gesture handle
+                val sideMargin =
+                    max(dockIconStartPx - Math.round(12f * density), Math.round(16f * density))
+                val padding = max(dockIconStartPx - sideMargin, 0)
+                // With gestures the margin is measured from the screen's edge. Navigation buttons
+                // are a bar of their own, so there it is measured from the bar.
+                val bottomMargin =
+                    if (deviceProperties.deviceConfiguration.isGestureMode) sideMargin
+                    else deviceProperties.insets.bottom + sideMargin
+                val iconSize =
+                    (responsiveWorkspaceCellSpec.iconSize * inv.iconScale).roundToInt()
+                val cellHeight = ceil(iconSize * ICON_OVERLAP_FACTOR).toInt()
+                barBottomSpacePx = bottomMargin + padding + (cellHeight - iconSize) / 2
             } else if (deviceProperties.insets.bottom + minQsbMargin > hotseatBarBottomSpace) {
                 val availableSpace: Int =
                     qsbSpace - (deviceProperties.insets.bottom - hotseatBarBottomSpace)

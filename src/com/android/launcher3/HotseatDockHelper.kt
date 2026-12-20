@@ -120,8 +120,8 @@ class HotseatDockHelper(private val hotseat: Hotseat) {
         val d = context.resources.displayMetrics.density
         if (d != density) {
             density = d
-            paddingPx = 12f * d
-            minEdgeInsetPx = 8f * d
+            paddingPx = DOCK_PADDING_DP * d
+            minEdgeInsetPx = 16f * d
             cacheDirty = true
         }
     }
@@ -618,6 +618,8 @@ class HotseatDockHelper(private val hotseat: Hotseat) {
         )
 
     companion object {
+        /** How far the dock's background reaches around its icons, where there is room. */
+        const val DOCK_PADDING_DP = 12
         const val STYLE_GLASS_FROST = 0
         const val STYLE_NEON_PRISM = 1
         const val STYLE_TONAL = 2

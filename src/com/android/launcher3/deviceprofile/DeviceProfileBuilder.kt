@@ -50,6 +50,7 @@ import com.android.launcher3.util.IconSizeSteps
 import com.android.launcher3.util.ResourceHelper
 import com.android.launcher3.util.WindowBounds
 import com.android.launcher3.util.window.WindowManagerProxy
+import kotlin.math.roundToInt
 
 class DeviceProfileBuilder(
     private val inv: InvariantDeviceProfile,
@@ -216,6 +217,23 @@ class DeviceProfileBuilder(
             )
         responsiveWorkspaceCellSpec =
             workspaceCellSpecs.getCalculatedSpec(responsiveAspectRatio, deviceProperties.heightPx)
+        val workspaceSpecs =
+            create(ResourceHelper(context, displayOptionSpec.workspaceSpecsId), Workspace)
+        val dockIconStartPx =
+            if (isVerticalBarLayout) {
+                0
+            } else {
+                val widthSpec =
+                    workspaceSpecs.getCalculatedSpec(
+                        responsiveAspectRatio,
+                        WIDTH,
+                        deviceProperties.panelCount * inv.numColumns,
+                        deviceProperties.availableWidthPx,
+                    )
+                val iconSize =
+                    (responsiveWorkspaceCellSpec.iconSize * inv.iconScale).roundToInt()
+                widthSpec.startPaddingPx + (widthSpec.cellSizePx - iconSize) / 2
+            }
         val hotseatProfileInitialValues =
             createHotseatProfileInitialValues(
                 /*deviceProperties*/
@@ -228,6 +246,7 @@ class DeviceProfileBuilder(
                 isVerticalBarLayout, /*responsiveWorkspaceCellSpec*/
                 responsiveWorkspaceCellSpec,
                 showQsbInHotseat,
+                dockIconStartPx,
             )
         var allAppsTopPadding = deviceProperties.insets.top
         val numFolderRows = inv.numFolderRows[typeIndex]
@@ -241,8 +260,6 @@ class DeviceProfileBuilder(
             (deviceProperties.heightPx -
                 deviceProperties.insets.top -
                 (if (isVerticalBarLayout) 0 else hotseatProfileInitialValues.barSizePx))
-        val workspaceSpecs =
-            create(ResourceHelper(context, displayOptionSpec.workspaceSpecsId), Workspace)
         val responsiveWorkspaceWidthSpec =
             workspaceSpecs.getCalculatedSpec(
                 responsiveAspectRatio,
