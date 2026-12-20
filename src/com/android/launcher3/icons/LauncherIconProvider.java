@@ -15,13 +15,19 @@
  */
 package com.android.launcher3.icons;
 
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.ComponentInfo;
 import android.content.res.Resources;
 import android.content.res.XmlResourceParser;
+import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.util.ArrayMap;
 import android.util.Log;
 
+import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.config.FeatureFlags;
 import com.android.launcher3.dagger.ApplicationContext;
@@ -49,6 +55,7 @@ public class LauncherIconProvider extends IconProvider {
     private static final Map<String, ThemeData> DISABLED_MAP = Collections.emptyMap();
 
     private Map<String, ThemeData> mThemedIconMap;
+    private volatile IconPack mIconPack;
 
     protected final ThemeManager mThemeManager;
 
@@ -67,10 +74,34 @@ public class LauncherIconProvider extends IconProvider {
     }
 
     @Override
+    public Drawable getIcon(ComponentInfo info, int iconDpi) {
+        IconPack pack = mIconPack;
+        Drawable icon = pack == null
+                ? null : pack.getIcon(new ComponentName(info.packageName, info.name), iconDpi);
+        return icon != null ? icon : super.getIcon(info, iconDpi);
+    }
+
+    @Override
+    public Drawable getIcon(ApplicationInfo info, int iconDpi) {
+        IconPack pack = mIconPack;
+        Drawable icon = null;
+        if (pack != null) {
+            Intent launch = mContext.getPackageManager().getLaunchIntentForPackage(info.packageName);
+            if (launch != null && launch.getComponent() != null) {
+                icon = pack.getIcon(launch.getComponent(), iconDpi);
+            }
+        }
+        return icon != null ? icon : super.getIcon(info, iconDpi);
+    }
+
+    @Override
     public void updateSystemState() {
         super.updateSystemState();
+        mIconPack = IconPack.load(mContext,
+                LauncherPrefs.get(mContext).get(LauncherPrefs.ICON_PACK));
         mSystemState = mSystemState.withTheme(
-                mThemeManager.getIconState().getThemeCode(),
+                mThemeManager.getIconState().getThemeCode()
+                        + (mIconPack == null ? "" : "," + mIconPack.getId()),
                 mThemeManager.getIconState().isCircle());
     }
 

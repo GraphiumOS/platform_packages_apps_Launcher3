@@ -20,6 +20,7 @@ import static com.android.launcher3.LauncherPrefs.DB_FILE;
 import static com.android.launcher3.LauncherPrefs.ENABLE_TWOLINE_ALLAPPS_TOGGLE;
 import static com.android.launcher3.LauncherPrefs.FIXED_LANDSCAPE_MODE;
 import static com.android.launcher3.LauncherPrefs.GRID_NAME;
+import static com.android.launcher3.LauncherPrefs.ICON_SCALE;
 import static com.android.launcher3.LauncherPrefs.NON_FIXED_LANDSCAPE_GRID_NAME;
 import static com.android.launcher3.LauncherPrefs.SHOW_QSB_ON_HOMESCREEN;
 import static com.android.launcher3.LauncherPrefs.WORKSPACE_ITEMS_LABEL_HIDDEN;
@@ -153,6 +154,9 @@ public class InvariantDeviceProfile {
      */
     public int numDatabaseHotseatIcons;
 
+    /** The user's icon size choice, applied to the sizes of the responsive grid. */
+    public float iconScale = 1f;
+
     /**
      * Number of columns in the all apps list.
      */
@@ -246,6 +250,8 @@ public class InvariantDeviceProfile {
             } else if (WORKSPACE_ITEMS_LABEL_HIDDEN.getSharedPrefKey().equals(key)
                     && com.android.systemui.shared.Flags.workspaceItemsLabelHidden()) {
                 onConfigChanged();
+            } else if (ICON_SCALE.getSharedPrefKey().equals(key)) {
+                onConfigChanged();
             } else if (SHOW_QSB_ON_HOMESCREEN.getSharedPrefKey().equals(key)
                     && Flags.enableFixedQsbAtBottom()) {
                 onConfigChanged();
@@ -255,11 +261,13 @@ public class InvariantDeviceProfile {
                 FIXED_LANDSCAPE_MODE,
                 ENABLE_TWOLINE_ALLAPPS_TOGGLE,
                 WORKSPACE_ITEMS_LABEL_HIDDEN,
+                ICON_SCALE,
                 SHOW_QSB_ON_HOMESCREEN);
         lifeCycle.addCloseable(() -> prefs.removeListener(prefListener,
                 FIXED_LANDSCAPE_MODE,
                 ENABLE_TWOLINE_ALLAPPS_TOGGLE,
                 WORKSPACE_ITEMS_LABEL_HIDDEN,
+                ICON_SCALE,
                 SHOW_QSB_ON_HOMESCREEN));
 
         SimpleBroadcastReceiver localeReceiver = new SimpleBroadcastReceiver(context,
@@ -338,7 +346,11 @@ public class InvariantDeviceProfile {
 
         inlineNavButtonsEndSpacing = closestProfile.inlineNavButtonsEndSpacing;
 
-        iconSize = displayOption.iconSizes;
+        iconSize = displayOption.iconSizes.clone();
+        iconScale = Integer.parseInt(mPrefs.get(ICON_SCALE)) / 100f;
+        for (int i = 0; i < iconSize.length; i++) {
+            iconSize[i] *= iconScale;
+        }
         float maxIconSize = iconSize[0];
         for (int i = 1; i < iconSize.length; i++) {
             maxIconSize = Math.max(maxIconSize, iconSize[i]);

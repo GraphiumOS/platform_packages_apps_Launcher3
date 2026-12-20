@@ -15,6 +15,8 @@
  */
 package com.android.launcher3.touch;
 
+import com.android.launcher3.LauncherPrefs;
+import android.content.Context;
 import static android.view.View.INVISIBLE;
 import static android.view.View.VISIBLE;
 
@@ -77,6 +79,13 @@ public class ItemLongClickListener {
         if (!(v.getTag() instanceof ItemInfo)) return false;
 
         launcher.setWaitingForResult(null);
+        if (isHomeLocked(launcher)) {
+            // Nothing moves. App icons still offer their menu.
+            if (v instanceof BubbleTextView) {
+                showPopupItemContextMenu(launcher, v, (ItemInfo) v.getTag());
+            }
+            return true;
+        }
         if (!v.isInTouchMode() && v instanceof FolderIcon folderIcon
                 && folderIcon.isLargeFolder()) {
             folderIcon.getGfolder().showFrame(launcher);
@@ -134,6 +143,7 @@ public class ItemLongClickListener {
 
     public static void beginDrag(View v, Launcher launcher, ItemInfo info,
             DragOptions dragOptions) {
+        if (isHomeLocked(launcher)) return;
         if (info.container >= 0) {
             Folder folder = Folder.getOpen(launcher);
             if (folder != null) {
@@ -194,6 +204,11 @@ public class ItemLongClickListener {
     public static boolean canStartAllAppsItemDrag(Launcher launcher) {
         return canStartDrag(launcher) && (launcher.isInState(ALL_APPS) || launcher.isInState(
                 OVERVIEW)) && !launcher.getWorkspace().isSwitchingState();
+    }
+
+    /** Whether the user has locked the home screen layout. */
+    public static boolean isHomeLocked(Context context) {
+        return LauncherPrefs.get(context).get(LauncherPrefs.LOCK_HOME_LAYOUT);
     }
 
     public static boolean canStartDrag(Launcher launcher) {

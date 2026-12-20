@@ -27,6 +27,7 @@ import com.android.launcher3.deviceprofile.parser.DeviceTypedMap.INDEX_TWO_PANEL
 import com.android.launcher3.responsive.CalculatedCellSpec
 import com.android.launcher3.responsive.CalculatedHotseatSpec
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * TODO(431261051): Either HotseatProfile depends on the icon size or the icon size depends on the
@@ -204,7 +205,8 @@ data class HotseatProfileInitialValues(
                 qsbSpace = qsbSpace,
                 barSizePx =
                     calculateHotseatBarSizePx(
-                        hotseatIconSizePx = responsiveWorkspaceCellSpec.iconSize,
+                        hotseatIconSizePx =
+                            (responsiveWorkspaceCellSpec.iconSize * inv.iconScale).roundToInt(),
                         barEdgePaddingPx = 0,
                         isVerticalBarLayout = isVerticalBarLayout,
                         barWorkspaceSpacePx = 0,

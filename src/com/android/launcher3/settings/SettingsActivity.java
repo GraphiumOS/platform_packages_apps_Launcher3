@@ -62,6 +62,11 @@ import com.android.launcher3.dagger.LauncherComponentProvider;
 import com.android.launcher3.display.DisplayController;
 import com.android.launcher3.display.LauncherDisplayInfo;
 import com.android.launcher3.util.SafeCloseable;
+import androidx.preference.ListPreference;
+import com.android.launcher3.icons.IconPack;
+import java.util.ArrayList;
+import java.util.List;
+import kotlin.Pair;
 import com.android.launcher3.util.SettingsCache;
 
 /**
@@ -371,10 +376,55 @@ public class SettingsActivity extends FragmentActivity
                 case KEY_SHOW_QSB_ON_HOMESCREEN: {
                     return Flags.enableFixedQsbAtBottom();
                 }
+                case "pref_icon_pack":
+                    fillIconPacks((ListPreference) preference);
+                    return true;
                 case HOME_SEARCH_BAR_SETTINGS:
                     return Flags.enableFixedQsbAtBottom();
             }
             return true;
+        }
+
+        /**
+         * The stock list dialog needs an AppCompat theme, which this screen does not use, and
+         * crashes without it. The platform dialog is shown instead.
+         */
+        @Override
+        public void onDisplayPreferenceDialog(Preference preference) {
+            if (!(preference instanceof ListPreference list)) {
+                super.onDisplayPreferenceDialog(preference);
+                return;
+            }
+            new android.app.AlertDialog.Builder(getContext())
+                    .setTitle(list.getTitle())
+                    .setSingleChoiceItems(list.getEntries(),
+                            list.findIndexOfValue(list.getValue()), (dialog, which) -> {
+                                String value = list.getEntryValues()[which].toString();
+                                if (list.callChangeListener(value)) {
+                                    list.setValue(value);
+                                }
+                                dialog.dismiss();
+                            })
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show();
+        }
+
+        /** Lists the installed icon packs after the default entry. */
+        private void fillIconPacks(ListPreference preference) {
+            List<CharSequence> names = new ArrayList<>();
+            List<CharSequence> packages = new ArrayList<>();
+            names.add(getString(R.string.icon_pack_default));
+            packages.add("");
+            for (Pair<String, String> pack : IconPack.installed(getContext())) {
+                packages.add(pack.getFirst());
+                names.add(pack.getSecond());
+            }
+            preference.setEntries(names.toArray(new CharSequence[0]));
+            preference.setEntryValues(packages.toArray(new CharSequence[0]));
+            // The chosen pack may have been uninstalled.
+            if (!packages.contains(preference.getValue())) {
+                preference.setValue("");
+            }
         }
 
         @Override

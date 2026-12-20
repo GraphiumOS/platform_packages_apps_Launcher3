@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lock_home_layout_title">Lock home screen layout</string>
+    <string name="lock_home_layout_summary">Stop icons and widgets from being moved or removed</string>
+    <string name="icon_scale_title">Home screen icon size</string>
+    <string name="icon_pack_title">Icon pack</string>
+    <string name="icon_pack_default">Default</string>
+
+    <string-array name="icon_scale_entries">
+        <item>Small</item>
+        <item>Normal</item>
+        <item>Large</item>
+    </string-array>
+    <string-array name="icon_scale_values" translatable="false">
+        <item>85</item>
+        <item>100</item>
+        <item>115</item>
+    </string-array>
+</resources>

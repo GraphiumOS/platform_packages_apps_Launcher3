@@ -295,7 +295,7 @@ data class WorkspaceProfile(
 
             val iconDrawablePaddingOriginalPx = responsiveWorkspaceCellSpec.iconDrawablePadding
             var iconTextSizePx = responsiveWorkspaceCellSpec.iconTextSize
-            var iconSizePx = responsiveWorkspaceCellSpec.iconSize
+            var iconSizePx = (responsiveWorkspaceCellSpec.iconSize * inv.iconScale).roundToInt()
             val cellWidthPx = responsiveWorkspaceWidthSpec.cellSizePx
             var cellHeightPx = responsiveWorkspaceHeightSpec.cellSizePx
             var maxIconTextLineCount = responsiveWorkspaceCellSpec.iconTextMaxLineCount

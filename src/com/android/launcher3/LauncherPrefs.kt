@@ -351,6 +351,15 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField
         val WORKSPACE_ITEMS_LABEL_HIDDEN = backedUpItem("pref_workspace_items_label_hidden", false)
 
+        /** Stops items on the home screen from being moved or removed. */
+        @JvmField val LOCK_HOME_LAYOUT = backedUpItem("pref_lock_home_layout", false)
+
+        /** Home screen icon size in percent of the grid's own size. */
+        @JvmField val ICON_SCALE = backedUpItem("pref_icon_scale", "100")
+
+        /** Package of the chosen icon pack, or empty for the apps' own icons. */
+        @JvmField val ICON_PACK = backedUpItem("pref_icon_pack", "")
+
         const val KEY_SHOW_QSB_ON_HOMESCREEN: String = "pref_show_qsb_on_homescreen"
         @JvmField val SHOW_QSB_ON_HOMESCREEN = backedUpItem(KEY_SHOW_QSB_ON_HOMESCREEN, false)
 

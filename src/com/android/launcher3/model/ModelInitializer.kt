@@ -28,6 +28,7 @@ import com.android.launcher3.Flags
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.InvariantDeviceProfile.OnIDPChangeListener
 import com.android.launcher3.LauncherModel
+import com.android.launcher3.LauncherPrefChangeListener
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.Utilities
 import com.android.launcher3.automation.AutomationRepository
@@ -157,6 +158,15 @@ constructor(
                     )
             }
         )
+
+        // Icon pack changes. Dropping the icon cache loads every icon again.
+        val iconPackListener = LauncherPrefChangeListener {
+            iconPool.clear()
+            iconCache.updateIconParams(idp.fillResIconDpi, idp.iconBitmapSize)
+            model.reloadIfActive("icon-pack-changed")
+        }
+        prefs.addListener(iconPackListener, LauncherPrefs.ICON_PACK)
+        lifeCycle.addCloseable { prefs.removeListener(iconPackListener, LauncherPrefs.ICON_PACK) }
 
         // Custom widgets
         lifeCycle.addCloseable(
