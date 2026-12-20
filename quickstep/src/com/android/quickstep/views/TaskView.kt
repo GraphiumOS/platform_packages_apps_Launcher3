@@ -423,6 +423,13 @@ constructor(
             applyScale()
         }
 
+    /** Moves the card over or under its neighbours, see [RecentsViewStackEffect]. */
+    var stackTranslationX = 0f
+        set(value) {
+            field = value
+            applyTranslationX()
+        }
+
     private var dismissTranslationX = 0f
         set(value) {
             field = value
@@ -1790,7 +1797,8 @@ constructor(
                 splitSelectTranslationX +
                 gridEndTranslationX +
                 persistentTranslationX +
-                animateToIconTranslationX
+                animateToIconTranslationX +
+                stackTranslationX
     }
 
     private fun applyTranslationY() {
@@ -1870,6 +1878,7 @@ constructor(
         // resetViewTransforms is called during QuickSwitch scrolling.
         taskOffsetTranslationX = 0f
         taskResistanceTranslationX = 0f
+        stackTranslationX = 0f
         splitSelectTranslationX = 0f
         gridEndTranslationX = 0f
         taskOffsetTranslationY = 0f

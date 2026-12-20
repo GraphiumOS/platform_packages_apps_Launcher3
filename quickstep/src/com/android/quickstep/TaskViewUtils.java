@@ -941,6 +941,8 @@ public final class TaskViewUtils {
             tvsLocal.fullScreenProgress.value = 0;
             tvsLocal.recentsViewScale.value = 1;
             tvsLocal.recentsViewScroll.value = scrollOffset;
+            // The window opens from where the stacked card is
+            tvsLocal.taskPrimaryTranslation.value = taskView.getStackTranslationX();
             tvsLocal.taskSecondaryTranslation.value = gridTranslationY;
 
             if (taskView instanceof DesktopTaskView) {

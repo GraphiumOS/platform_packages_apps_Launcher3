@@ -829,6 +829,7 @@ public abstract class RecentsView<
     @VisibleForTesting
     @Inject RecentsViewRenderableUpdater.Factory mRenderableUpdaterFactory;
     protected final RecentsViewScrollEffects mScrollEffects;
+    private final RecentsViewStackEffect mStackEffect;
 
     protected RecentsViewUtils mUtils;
     protected final RecentsDismissUtils mDismissUtils;
@@ -856,6 +857,9 @@ public abstract class RecentsView<
 
         initialiseInjectables();
         mScrollEffects = new RecentsViewScrollEffects(this);
+        mStackEffect = new RecentsViewStackEffect(this, this::getStackStrength,
+                this::onTaskStacked);
+        setChildrenDrawingOrderEnabled(true);
         mUtils = mUtilsFactory.create(this);
         mDismissUtils = mDismissUtilsFactory.create(this);
         mRenderableUpdater = mRenderableUpdaterFactory.create(this, mUtils);
@@ -984,6 +988,43 @@ public abstract class RecentsView<
         }
     }
 
+    /** How much the cards are stacked: only in the carousel of a phone, not when opening one. */
+    private float getStackStrength() {
+        if (mContainer.getDeviceProfile().getDeviceProperties().isLargeScreen()
+                || showAsGrid() || isSplitSelectionActive()) {
+            return 0;
+        }
+        return (1 - mFullscreenProgress) * (1 - mTaskModalness)
+                * (1 - mClearAllButton.getScrollAlpha());
+    }
+
+    /** The live tile is drawn apart from its card, and has to follow it. */
+    private void onTaskStacked(TaskView taskView) {
+        if (!mEnableDrawingLiveTile || indexOfChild(taskView) != getRunningTaskIndex()) {
+            return;
+        }
+        float translation = taskView.getPrimaryTaskOffsetTranslationProperty().get(taskView)
+                + taskView.getStackTranslationX();
+        runActionOnRemoteHandles(
+                remoteTargetHandle -> remoteTargetHandle.getTaskViewSimulator()
+                        .taskPrimaryTranslation.value = translation);
+        redrawLiveTile();
+    }
+
+    @Override
+    protected int getChildDrawingOrder(int childCount, int drawingPosition) {
+        // Newer tasks come first among the children, and lie over the older ones
+        return mStackEffect.isStacked()
+                ? childCount - 1 - drawingPosition
+                : super.getChildDrawingOrder(childCount, drawingPosition);
+    }
+
+    @Override
+    protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
+        mStackEffect.drawShadow(canvas, child);
+        return super.drawChild(canvas, child, drawingTime);
+    }
+
     @Override
     protected boolean canScroll(float absVScroll, float absHScroll) {
         if (isModal()) {
@@ -1082,6 +1123,7 @@ public abstract class RecentsView<
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        getViewTreeObserver().addOnPreDrawListener(mStackEffect);
         updateTaskStackListenerState();
         TaskStackChangeListeners.getInstance().registerTaskStackListener(mTaskStackListener);
         runActionOnRemoteHandles(remoteTargetHandle -> remoteTargetHandle.getTransformParams()
@@ -1103,6 +1145,7 @@ public abstract class RecentsView<
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
 
+        getViewTreeObserver().removeOnPreDrawListener(mStackEffect);
         updateTaskStackListenerState();
         TaskStackChangeListeners.getInstance().unregisterTaskStackListener(mTaskStackListener);
         mSyncTransactionApplier = null;
@@ -4051,7 +4094,9 @@ public abstract class RecentsView<
             if (mEnableDrawingLiveTile && i == getRunningTaskIndex()) {
                 runActionOnRemoteHandles(
                         remoteTargetHandle -> remoteTargetHandle.getTaskViewSimulator()
-                                .taskPrimaryTranslation.value = totalTranslationX);
+                                .taskPrimaryTranslation.value = totalTranslationX
+                                + (child instanceof TaskView task
+                                        ? task.getStackTranslationX() : 0));
                 redrawLiveTile();
             }
 
