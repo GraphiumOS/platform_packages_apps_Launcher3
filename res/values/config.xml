@@ -128,6 +128,12 @@
     <string-array name="default_featured_widget_apps" translatable="false">
     </string-array>
 
+    <!-- Apps whose every widget is in the featured section of the widget picker. An app which
+         is not installed adds nothing. -->
+    <string-array name="featured_all_widgets_apps" translatable="false">
+        <item>com.graphium.widgetprovider</item>
+    </string-array>
+
     <!-- Swipe back to home related -->
     <dimen name="swipe_back_window_scale_x_margin">10dp</dimen>
     <dimen name="swipe_back_window_corner_radius">40dp</dimen>

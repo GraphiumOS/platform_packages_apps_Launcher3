@@ -44,8 +44,11 @@ constructor(
 ) : FeaturedWidgetsDataSource {
     // the package part in component name e.g. "com.example" in {com.example/widget.Provider}
     private var eligiblePackages: Set<String> = emptySet()
+    private var showAllPackages: Set<String> = emptySet()
 
     override suspend fun initialize() {
+        showAllPackages =
+            appContext.resources.getStringArray(R.array.featured_all_widgets_apps).toSet()
         if (eligiblePackages.isEmpty()) {
             eligiblePackages =
                 Arrays.stream(
@@ -56,12 +59,19 @@ constructor(
     }
 
     override suspend fun getFeaturedWidgets(widgetApps: List<WidgetApp>): List<PickableWidget> {
-        val widgetsByContainerSize =
+        val widgets =
             widgetApps
                 .shuffled()
                 // pick only one of user profiles
                 .distinctBy { Pair(it.id.packageName, it.id.category) }
                 .flatMap { it.widgets }
+
+        // Every widget of these apps is featured, the others get one each at most
+        val (showAll, others) =
+            widgets.partition { it.id.componentName.packageName in showAllPackages }
+
+        val widgetsByContainerSize =
+            others
                 .filter {
                     eligiblePackages.isEmpty() ||
                         eligiblePackages.contains(it.id.componentName.packageName)
@@ -95,10 +105,13 @@ constructor(
             }
         }
 
-        return selected
+        return showAll
+            .filter { it.widgetInfo.isAppWidget() }
+            .sortedBy { it.id.componentName.className } + selected
     }
 
     override fun cleanup() {
         eligiblePackages = emptySet()
+        showAllPackages = emptySet()
     }
 }
