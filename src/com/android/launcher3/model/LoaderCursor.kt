@@ -67,6 +67,8 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import java.security.InvalidParameterException
+import com.android.launcher3.model.data.LauncherAppWidgetInfo
+import com.android.launcher3.model.data.WidgetStackInfo
 
 /** Extension of [Cursor] with utility methods for workspace loading. */
 class LoaderCursor
@@ -389,6 +391,19 @@ constructor(
     }
 
     /**
+     * The widget stack with the id, or a new one which is filled when its row is read. Null if the
+     * id belongs to something else.
+     */
+    fun findOrMakeWidgetStack(id: Int, loadedItems: IntSparseArrayMap<ItemInfo>): WidgetStackInfo? {
+        val info = loadedItems[id] ?: pendingCollectionInfo[id]
+        if (info != null) return info as? WidgetStackInfo
+        val stack = WidgetStackInfo()
+        stack.id = id
+        pendingCollectionInfo.put(id, stack)
+        return stack
+    }
+
+    /**
      * Adds the {@param info} to {@param dataModel} if it does not overlap with any other item,
      * otherwise marks it for deletion.
      */
@@ -417,6 +432,9 @@ constructor(
                     !info.container.isHotseatOrDesktopContainer()
             ) {
                 findOrMakeFolder(info.container, loadedItems).add(info)
+            }
+            if (info is LauncherAppWidgetInfo && !info.container.isHotseatOrDesktopContainer()) {
+                findOrMakeWidgetStack(info.container, loadedItems)?.add(info)
             }
             restoreEventLogger?.logSingleFavoritesItemRestored(info.itemType)
         } else if (info.id != ItemInfo.NO_ID) {

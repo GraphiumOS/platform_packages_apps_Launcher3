@@ -46,6 +46,7 @@ import com.android.launcher3.model.data.AppPairInfo
 import com.android.launcher3.util.IntArray
 import com.android.launcher3.widget.WidgetManagerHelper
 import kotlin.math.max
+import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_WIDGET_STACK
 
 @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
 class DbReader(val mDb: SQLiteDatabase, val mTableName: String, val mContext: Context) {
@@ -178,6 +179,38 @@ class DbReader(val mDb: SQLiteDatabase, val mTableName: String, val mContext: Co
                             // Assume that the widget be resized down to 2x2
                             entry.resizeParams = ResizeParams(2, 2)
                         }
+                    }
+
+                    ITEM_TYPE_WIDGET_STACK -> {
+                        var minSpanX = 1
+                        var minSpanY = 1
+                        queryWorkspace(
+                                arrayOf(_ID, APPWIDGET_PROVIDER, APPWIDGET_ID),
+                                "$CONTAINER = ${entry.id}",
+                            )
+                            .use { widgets ->
+                                while (widgets.moveToNext()) {
+                                    val provider = widgets.getString(1) ?: continue
+                                    val widgetId = widgets.getInt(2)
+                                    entry.mFolderItems
+                                        .getOrPut("$provider#$widgetId") { HashSet() }
+                                        .add(widgets.getInt(0))
+                                    val spans =
+                                        widgetManagerHelper
+                                            .getLauncherAppWidgetInfo(
+                                                widgetId,
+                                                ComponentName.unflattenFromString(provider),
+                                            )
+                                            ?.minSpans
+                                    minSpanX = max(minSpanX, spans?.x ?: 1)
+                                    minSpanY = max(minSpanY, spans?.y ?: 1)
+                                }
+                            }
+                        entry.resizeParams =
+                            ResizeParams(
+                                minSpanX = minOf(minSpanX, entry.spanX),
+                                minSpanY = minOf(minSpanY, entry.spanY),
+                            )
                     }
 
                     ITEM_TYPE_FOLDER ->

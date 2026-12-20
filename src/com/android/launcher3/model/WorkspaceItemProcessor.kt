@@ -73,6 +73,7 @@ import com.android.launcher3.widget.LauncherAppWidgetProviderInfo
 import com.android.launcher3.widget.WidgetInflater
 import com.android.launcher3.widget.util.WidgetSizeHandler
 import java.util.concurrent.CompletableFuture
+import com.android.launcher3.model.data.WidgetStackInfo
 
 /**
  * This items is used by LoaderTask to process items that have been loaded from the Launcher's DB.
@@ -124,6 +125,7 @@ class WorkspaceItemProcessor(
                 Favorites.ITEM_TYPE_DEEP_SHORTCUT -> processAppOrDeepShortcut()
                 Favorites.ITEM_TYPE_FOLDER,
                 Favorites.ITEM_TYPE_APP_GROUP -> processFolderOrAppPair()
+                Favorites.ITEM_TYPE_WIDGET_STACK -> processWidgetStack()
                 Favorites.ITEM_TYPE_APPWIDGET,
                 Favorites.ITEM_TYPE_CUSTOM_APPWIDGET -> processWidget()
                 Favorites.ITEM_TYPE_FILE_SYSTEM_FILE,
@@ -512,6 +514,19 @@ class WorkspaceItemProcessor(
         c.checkAndAddItem(collection, loadedItems, memoryLogger)
     }
 
+    private fun processWidgetStack() {
+        val stack = c.findOrMakeWidgetStack(c.id, loadedItems) ?: return
+        c.applyCommonProperties(stack)
+        stack.spanX = c.spanX.coerceIn(1, idp.numColumns)
+        stack.spanY = c.spanY.coerceIn(1, idp.numRows)
+        if (c.container != Favorites.CONTAINER_DESKTOP) {
+            c.markDeleted("Widget stack is not on the home screen. id=${c.id}", null)
+            return
+        }
+        c.markRestored()
+        c.checkAndAddItem(stack, loadedItems, memoryLogger)
+    }
+
     /**
      * This method, similar to processAppShortcut above, verifies that a widget should be shown on
      * the home screen, updates the database accordingly, formats the data in such a way that it is
@@ -551,7 +566,10 @@ class WorkspaceItemProcessor(
             )
             return
         }
-        if (!c.isOnWorkspaceOrHotseat) {
+        appWidgetInfo.rank = c.rank
+        val isInStack =
+            c.container >= 0 && c.findOrMakeWidgetStack(c.container, loadedItems) != null
+        if (!c.isOnWorkspaceOrHotseat && !isInStack) {
             c.markDeleted(
                 "processWidget: invalid Widget container != CONTAINER_DESKTOP nor CONTAINER_HOTSEAT." +
                     " id=${c.id}," +
@@ -741,6 +759,7 @@ class WorkspaceItemProcessor(
         // Sort the folder items, update ranks, and make sure all preview items are high res.
         val verifiers = idp.supportedProfiles.map { createFolderGridOrganizer(it) }
         for (itemInfo in loadedItems) {
+            if (itemInfo is WidgetStackInfo) itemInfo.sortByRank()
             if (itemInfo !is FolderInfo) {
                 continue
             }

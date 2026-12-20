@@ -46,6 +46,7 @@ import com.android.launcher3.util.LayoutImportExportHelper
 import com.android.launcher3.widget.LauncherWidgetHolder
 import java.util.concurrent.Executor
 import javax.inject.Inject
+import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_WIDGET_STACK
 
 /**
  * This provider facilitates the import and export of home screen metadata within the Launcher's
@@ -130,7 +131,8 @@ constructor(
             if (
                 values.containsKey(_ID) &&
                     ITEM_TYPE_FOLDER != itemType &&
-                    ITEM_TYPE_APP_GROUP != itemType
+                    ITEM_TYPE_APP_GROUP != itemType &&
+                    ITEM_TYPE_WIDGET_STACK != itemType
             )
                 values.put(_ID, modelDbController.generateNewItemId())
 

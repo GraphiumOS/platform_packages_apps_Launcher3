@@ -32,6 +32,7 @@ import com.android.launcher3.dragndrop.ResizeParams
 import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.util.ContentWriter
 import java.util.Objects
+import com.android.launcher3.LauncherSettings.Favorites.ITEM_TYPE_WIDGET_STACK
 
 class DbEntry : ItemInfo(), Comparable<DbEntry> {
     @JvmField var mIntent: String? = null
@@ -93,6 +94,8 @@ class DbEntry : ItemInfo(), Comparable<DbEntry> {
         when (itemType) {
             ITEM_TYPE_FOLDER,
             ITEM_TYPE_APP_GROUP -> return getFolderMigrationId()
+            ITEM_TYPE_WIDGET_STACK ->
+                return "stack:" + mFolderItems.keys.sorted().joinToString(",")
             ITEM_TYPE_APPWIDGET ->
                 // mProvider is the app the widget belongs to and appWidgetId it's the unique
                 // is of the widget, we need both because if you remove a widget and then add it

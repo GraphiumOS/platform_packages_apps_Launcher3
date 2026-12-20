@@ -268,6 +268,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
+import com.android.launcher3.model.data.WidgetStackInfo;
+import com.android.launcher3.widgetstack.WidgetStackView;
 
 /**
  * Default launcher application.
@@ -1407,6 +1409,10 @@ public class Launcher extends StatefulActivity<LauncherState>
             launcherInfo.sourceContainer =
                     ((PendingRequestArgs) itemInfo).getWidgetSourceContainer();
         }
+        if (itemInfo.container >= 0) {
+            addWidgetToStack(hostView, launcherInfo, itemInfo.container, presenterPos.screenId);
+            return;
+        }
         getModelWriter().addItemToDatabase(launcherInfo,
                 itemInfo.container, presenterPos.screenId, presenterPos.cellX, presenterPos.cellY);
 
@@ -1430,11 +1436,31 @@ public class Launcher extends StatefulActivity<LauncherState>
         }
     }
 
+    /** Saves a new widget in a stack and shows it there. */
+    private void addWidgetToStack(AppWidgetHostView hostView, LauncherAppWidgetInfo widget,
+            int stackId, int screenId) {
+        if (!(mWorkspace.getViewByItemId(stackId) instanceof WidgetStackView stack)) {
+            // The stack was removed while the widget was being set up
+            if (widget.isWidgetIdAllocated() && !widget.isCustomWidget()) {
+                mAppWidgetHolder.deleteAppWidgetId(widget.appWidgetId);
+            }
+            return;
+        }
+        WidgetStackInfo stackInfo = (WidgetStackInfo) stack.getTag();
+        widget.rank = stackInfo.getContents().size();
+        getModelWriter().addItemToDatabase(widget, stackId, screenId, 0, 0);
+        hostView.setVisibility(View.VISIBLE);
+        mItemInflater.prepareAppWidget(hostView, widget);
+        stack.addWidget(hostView, widget);
+    }
+
     /** Show widget resize frame. */
     private void showWidgetResizeFrame(
             LauncherAppWidgetHostView launcherHostView,
             LauncherAppWidgetInfo launcherInfo,
             CellPos presenterPos) {
+        // A widget in a stack is sized by the stack
+        if (launcherInfo.container >= 0) return;
         CellLayout cellLayout = getCellLayout(launcherInfo.container, presenterPos.screenId);
         // We should wait until launcher is not animating to show resize frame so that
         // {@link View#hasIdentityMatrix()} returns true (no scale effect) from CellLayout and
@@ -2123,6 +2149,14 @@ public class Launcher extends StatefulActivity<LauncherState>
             if (view instanceof LauncherAppWidgetHostView lv) {
                 view = getAppWidgetHolder().attachViewToHostAndGetAttachedView(lv);
             }
+            if (view instanceof WidgetStackView stack) {
+                // Widgets inflated off the main thread get no content until attached
+                for (View widget : stack.widgetViews()) {
+                    if (widget instanceof LauncherAppWidgetHostView lv) {
+                        getAppWidgetHolder().attachViewToHostAndGetAttachedView(lv);
+                    }
+                }
+            }
             workspace.addInScreenFromBind(view, item);
             lastAddedView = view;
             if (boundAnim != null) {
@@ -2174,7 +2208,12 @@ public class Launcher extends StatefulActivity<LauncherState>
     public void bindAppWidget(LauncherAppWidgetInfo item) {
         View view = mItemInflater.inflateItem(item);
         if (view != null) {
-            mWorkspace.addInScreen(view, item);
+            if (item.container < 0) {
+                mWorkspace.addInScreen(view, item);
+            } else if (mWorkspace.getViewByItemId(item.container)
+                    instanceof WidgetStackView stack) {
+                stack.addWidget(view, item);
+            }
             mWorkspace.requestLayout();
         }
     }

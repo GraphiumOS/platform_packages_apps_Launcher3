@@ -47,6 +47,8 @@ import com.android.launcher3.testing.shared.TestProtocol;
 import com.android.launcher3.util.ShortcutUtil;
 import com.android.launcher3.views.BubbleTextHolder;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
+import com.android.launcher3.widgetstack.WidgetStackView;
+import android.view.ViewConfiguration;
 
 /**
  * Class to handle long-clicks on workspace items and start drag as a result.
@@ -80,6 +82,14 @@ public class ItemLongClickListener {
             folderIcon.getGfolder().showFrame(launcher);
             return true;
         }
+        if (v instanceof WidgetStackView stack) {
+            if (!v.isInTouchMode()) {
+                stack.showFrame(launcher);
+            } else {
+                pickUpWidgetStack(launcher, stack);
+            }
+            return true;
+        }
         if (!v.isInTouchMode()) {
             // Keyboard-initiated long click. Do not start a drag.
             return showPopupItemContextMenu(launcher, v, (ItemInfo) v.getTag());
@@ -91,6 +101,35 @@ public class ItemLongClickListener {
         }
         beginDrag(v, launcher, (ItemInfo) v.getTag(), new DragOptions());
         return true;
+    }
+
+    /**
+     * Picks the stack up. Moving on from there drags it, and letting go shows its frame, as for a
+     * widget.
+     */
+    private static void pickUpWidgetStack(Launcher launcher, WidgetStackView stack) {
+        int slop = ViewConfiguration.get(launcher).getScaledTouchSlop();
+        DragOptions options = new DragOptions();
+        options.preDragCondition = new DragOptions.PreDragCondition() {
+            @Override
+            public boolean shouldStartDrag(double distanceDragged) {
+                return distanceDragged > slop;
+            }
+
+            @Override
+            public void onPreDragStart(DropTarget.DragObject dragObject, DragOptions dragOptions) {
+                stack.setVisibility(View.INVISIBLE);
+            }
+
+            @Override
+            public void onPreDragEnd(DropTarget.DragObject dragObject, boolean dragStarted) {
+                if (!dragStarted) {
+                    stack.setVisibility(View.VISIBLE);
+                    stack.post(() -> stack.showFrame(launcher));
+                }
+            }
+        };
+        beginDrag(stack, launcher, (ItemInfo) stack.getTag(), options);
     }
 
     public static void beginDrag(View v, Launcher launcher, ItemInfo info,

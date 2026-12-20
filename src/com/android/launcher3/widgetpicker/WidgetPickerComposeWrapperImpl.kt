@@ -32,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalView
+import com.android.launcher3.model.data.ItemInfo
+import com.android.launcher3.popup.WorkspaceLongPressOptions.EXTRA_TARGET_STACK_ID
 import com.android.launcher3.BaseActivity
 import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherSettings.Favorites
@@ -422,6 +424,8 @@ constructor(
                         WidgetPickerAddItemListener(
                             container = interactionInfo.source.toContainer(),
                             widgetInfo = interactionInfo.widgetInfo,
+                            targetStackId =
+                                intent.getIntExtra(EXTRA_TARGET_STACK_ID, ItemInfo.NO_ID),
                         )
                 }
             Launcher.ACTIVITY_TRACKER.registerCallback(

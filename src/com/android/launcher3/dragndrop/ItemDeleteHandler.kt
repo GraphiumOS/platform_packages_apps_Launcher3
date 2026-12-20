@@ -35,6 +35,7 @@ import com.android.launcher3.model.data.WorkspaceItemInfo
 import com.android.launcher3.views.ActivityContext
 import com.android.launcher3.views.Snackbar
 import javax.inject.Inject
+import com.android.launcher3.model.data.WidgetStackInfo
 
 /**
  * Handler class for delete target actions that require modifying or interacting with
@@ -105,6 +106,16 @@ constructor(
                     activityContext.content.bindItemRemoved(itemInfo)
                 }
                 if (deleteFromDb) {
+                    // Frees the ids of the widgets, which deleting the rows alone would not do
+                    if (itemInfo is WidgetStackInfo) {
+                        itemInfo.getWidgets().forEach {
+                            activityContext.modelWriter.deleteWidgetInfo(
+                                it,
+                                activityContext.appWidgetHolder,
+                                reason,
+                            )
+                        }
+                    }
                     activityContext.modelWriter.deleteCollectionAndContentsFromDatabase(itemInfo)
                 }
                 true

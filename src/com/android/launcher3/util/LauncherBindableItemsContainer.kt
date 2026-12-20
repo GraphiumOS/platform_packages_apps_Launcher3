@@ -30,6 +30,7 @@ import com.android.launcher3.util.LauncherBindableItemsContainer.ItemOperator
 import com.android.launcher3.views.ActivityContext
 import com.android.launcher3.widget.PendingAppWidgetHostView
 import java.util.function.Predicate
+import com.android.launcher3.widgetstack.WidgetStackView
 
 /** Interface representing a container which can bind Launcher items with some utility methods */
 fun interface LauncherBindableItemsContainer {
@@ -60,6 +61,14 @@ fun interface LauncherBindableItemsContainer {
                     v.applyState()
                     v.postProviderAvailabilityCheck()
                 }
+                // A copy, as applying the state may inflate a widget again
+                v is WidgetStackView ->
+                    v.widgetViews().forEach {
+                        if (it is PendingAppWidgetHostView && updates.contains(it.tag)) {
+                            it.applyState()
+                            it.postProviderAvailabilityCheck()
+                        }
+                    }
             }
 
             // Iterate all items

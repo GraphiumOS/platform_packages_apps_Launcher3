@@ -42,6 +42,8 @@ import com.android.launcher3.views.ActivityContext
 import com.android.launcher3.widget.LauncherWidgetHolder
 import com.android.launcher3.widget.PendingAppWidgetHostView
 import com.android.launcher3.widget.WidgetInflater
+import com.android.launcher3.model.data.WidgetStackInfo
+import com.android.launcher3.widgetstack.WidgetStackView
 
 /** Utility class to inflate View for a model item */
 class ItemInflater<T>(
@@ -102,6 +104,8 @@ class ItemInflater<T>(
             Favorites.ITEM_TYPE_CUSTOM_APPWIDGET ->
                 inflateAppWidget(item as LauncherAppWidgetInfo, context.modelWriter)
 
+            Favorites.ITEM_TYPE_WIDGET_STACK -> inflateWidgetStack(item as WidgetStackInfo)
+
             else -> throw RuntimeException("Invalid Item Type")
         }
     }
@@ -155,6 +159,18 @@ class ItemInflater<T>(
         } finally {
             TraceHelper.INSTANCE.endSection()
         }
+    }
+
+    private fun inflateWidgetStack(item: WidgetStackInfo): View {
+        val stack = WidgetStackView(context)
+        stack.tag = item
+        stack.isFocusable = true
+        stack.onFocusChangeListener = focusListener
+        item.getWidgets().forEach { widget ->
+            val view = inflateAppWidget(widget, context.modelWriter)
+            if (view != null) stack.addWidget(view, widget) else item.remove(widget)
+        }
+        return stack
     }
 
     fun prepareAppWidget(hostView: AppWidgetHostView, item: LauncherAppWidgetInfo) {

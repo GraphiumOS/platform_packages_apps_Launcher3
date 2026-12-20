@@ -18,12 +18,16 @@ package com.android.launcher3.widgetpicker.listeners
 
 import android.util.Log
 import android.view.View
+import android.widget.Toast
 import com.android.launcher3.BaseActivity
 import com.android.launcher3.Flags
 import com.android.launcher3.Launcher
 import com.android.launcher3.LauncherConstants.ActivityCodes
 import com.android.launcher3.PendingAddItemInfo
+import com.android.launcher3.R
+import com.android.launcher3.dragndrop.ResizeParams
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent
+import com.android.launcher3.model.data.ItemInfo
 import com.android.launcher3.pm.ShortcutConfigActivityInfo.ShortcutConfigActivityInfoVO
 import com.android.launcher3.util.ContextTracker.SchedulerCallback
 import com.android.launcher3.widget.LauncherAppWidgetProviderInfo
@@ -31,6 +35,8 @@ import com.android.launcher3.widget.PendingAddShortcutInfo
 import com.android.launcher3.widget.PendingAddWidgetInfo
 import com.android.launcher3.widget.WidgetManagerHelper
 import com.android.launcher3.widgetpicker.shared.model.WidgetInfo
+import com.android.launcher3.widgetstack.WidgetStackView
+import com.android.launcher3.widgetstack.WidgetStacks
 
 /**
  * A callback listener (for tap-to-add flow) that handles adding a widget from a separate widget
@@ -42,8 +48,11 @@ import com.android.launcher3.widgetpicker.shared.model.WidgetInfo
  *   CONTAINER_WIDGETS_PREDICTION; enables the stats logs to capture the source container.
  * @param widgetInfo metadata of the widget being added
  */
-class WidgetPickerAddItemListener(private val container: Int, private val widgetInfo: WidgetInfo) :
-    SchedulerCallback<Launcher> {
+class WidgetPickerAddItemListener(
+    private val container: Int,
+    private val widgetInfo: WidgetInfo,
+    private val targetStackId: Int = ItemInfo.NO_ID,
+) : SchedulerCallback<Launcher> {
     override fun init(launcher: Launcher?, isHomeStarted: Boolean): Boolean {
         checkNotNull(launcher)
 
@@ -72,29 +81,15 @@ class WidgetPickerAddItemListener(private val container: Int, private val widget
                 }
             }
 
-        if (Flags.widgetConfigThenAdd() &&
+        if (targetStackId != ItemInfo.NO_ID && pendingAddItemInfo is PendingAddWidgetInfo) {
+            runWhenResumed(launcher) { addToStack(launcher, pendingAddItemInfo) }
+        } else if (Flags.widgetConfigThenAdd() &&
             pendingAddItemInfo is PendingAddWidgetInfo &&
             pendingAddItemInfo.handler.needsConfigure()
         ) {
             val pendingAddWidgetInfo = pendingAddItemInfo
-            lateinit var resumedCallback: Runnable
-            lateinit var destroyedCallback: Runnable
-
-            resumedCallback = Runnable {
+            runWhenResumed(launcher) {
                 tryStartWidgetConfigOrBindFlow(launcher, pendingAddWidgetInfo)
-                launcher.removeEventCallback(BaseActivity.EVENT_RESUMED, resumedCallback)
-                launcher.removeEventCallback(BaseActivity.EVENT_DESTROYED, destroyedCallback)
-            }
-            destroyedCallback = Runnable {
-                launcher.removeEventCallback(BaseActivity.EVENT_RESUMED, resumedCallback)
-                launcher.removeEventCallback(BaseActivity.EVENT_DESTROYED, destroyedCallback)
-            }
-
-            if (launcher.hasBeenResumed()) {
-                resumedCallback.run()
-            } else {
-                launcher.addEventCallback(BaseActivity.EVENT_RESUMED, resumedCallback)
-                launcher.addEventCallback(BaseActivity.EVENT_DESTROYED, destroyedCallback)
             }
         } else {
             val view = View(launcher)
@@ -112,6 +107,45 @@ class WidgetPickerAddItemListener(private val container: Int, private val widget
         }
 
         return false // don't receive any more callbacks as we got launcher and handled it
+    }
+
+    private fun runWhenResumed(launcher: Launcher, action: () -> Unit) {
+        if (launcher.hasBeenResumed()) {
+            action()
+            return
+        }
+        lateinit var resumedCallback: Runnable
+        lateinit var destroyedCallback: Runnable
+        resumedCallback = Runnable {
+            action()
+            launcher.removeEventCallback(BaseActivity.EVENT_RESUMED, resumedCallback)
+            launcher.removeEventCallback(BaseActivity.EVENT_DESTROYED, destroyedCallback)
+        }
+        destroyedCallback = Runnable {
+            launcher.removeEventCallback(BaseActivity.EVENT_RESUMED, resumedCallback)
+            launcher.removeEventCallback(BaseActivity.EVENT_DESTROYED, destroyedCallback)
+        }
+        launcher.addEventCallback(BaseActivity.EVENT_RESUMED, resumedCallback)
+        launcher.addEventCallback(BaseActivity.EVENT_DESTROYED, destroyedCallback)
+    }
+
+    /** Adds the widget to the stack whose add button opened the picker. */
+    private fun addToStack(launcher: Launcher, pending: PendingAddWidgetInfo) {
+        // The stack may have been removed while the picker was open
+        val stack = launcher.workspace.getViewByItemId(targetStackId) as? WidgetStackView ?: return
+        val info = stack.info
+        val params = ResizeParams(pending.info.minSpanX, pending.info.minSpanY)
+        if (!WidgetStacks.grow(launcher, stack, params)) {
+            Toast.makeText(launcher, R.string.widget_stack_too_small, Toast.LENGTH_LONG).show()
+            return
+        }
+        pending.cellX = 0
+        pending.cellY = 0
+        launcher.addPendingItem(pending, info.id, info.screenId, null, info.spanX, info.spanY)
+        launcher.statsLogManager
+            .logger()
+            .withItemInfo(pending)
+            .log(LauncherEvent.LAUNCHER_WIDGET_ADD_BUTTON_TAP)
     }
 
     private fun tryStartWidgetConfigOrBindFlow(

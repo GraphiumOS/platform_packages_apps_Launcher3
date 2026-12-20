@@ -141,6 +141,23 @@
     <!-- Text for both the tile of a popup view, which shows all available widgets installed on
          the device, and the text of a button, which opens this popup view. [CHAR LIMIT=30]-->
     <string name="widget_button_text">Widgets</string>
+    <!-- Home screen menu entry which adds a container for several widgets. [CHAR LIMIT=30] -->
+    <string name="widget_stack_add">Widget stack</string>
+    <!-- Shown inside an empty widget stack. [CHAR LIMIT=40] -->
+    <string name="widget_stack_empty">Drag widgets here</string>
+    <!-- Toast when a page has no free space for a widget or widget stack. [CHAR LIMIT=60] -->
+    <string name="widget_stack_no_room">Not enough space on this page</string>
+    <!-- Button and title of the list of widgets in a widget stack. [CHAR LIMIT=30] -->
+    <string name="widget_stack_edit_widgets">Edit widgets</string>
+    <!-- How to use the list of widgets in a widget stack. [CHAR LIMIT=none] -->
+    <string name="widget_stack_edit_hint">Drag to reorder, swipe to remove</string>
+    <!-- Content descriptions of the buttons of a widget in that list. [CHAR LIMIT=none] -->
+    <string name="widget_stack_move_up">Move up</string>
+    <string name="widget_stack_move_down">Move down</string>
+    <string name="widget_stack_take_out">Take out of the stack</string>
+    <string name="widget_stack_remove_widget">Remove</string>
+    <!-- Toast when a widget stack cannot grow to the size of a widget added to it. [CHAR LIMIT=none] -->
+    <string name="widget_stack_too_small">No room to make the stack large enough for this widget</string>
     <!-- Text for the tile of a popup view, which shows all available widgets installed on
          the device. [CHAR LIMIT=50] -->
     <string name="browse_widgets">Browse widgets</string>

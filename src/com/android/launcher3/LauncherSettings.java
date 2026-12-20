@@ -173,6 +173,11 @@ public class LauncherSettings {
         public static final int ITEM_TYPE_SYSTEM_DRAG = 15;
 
         /**
+         * A container of widgets, shown one at a time.
+         */
+        public static final int ITEM_TYPE_WIDGET_STACK = 16;
+
+        /**
          * The custom icon bitmap.
          * <P>Type: BLOB</P>
          */
@@ -249,6 +254,7 @@ public class LauncherSettings {
                 case ITEM_TYPE_PRIVATE_SPACE_INSTALL_APP_BUTTON:
                     return "PRIVATE_SPACE_INSTALL_APP_BUTTON";
                 case ITEM_TYPE_SYSTEM_DRAG: return "SYSTEM_DRAG";
+                case ITEM_TYPE_WIDGET_STACK: return "WIDGET_STACK";
                 default: return String.valueOf(type);
             }
         }

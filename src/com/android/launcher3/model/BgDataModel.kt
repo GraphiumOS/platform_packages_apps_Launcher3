@@ -59,6 +59,7 @@ import java.util.Collections
 import java.util.function.Predicate
 import javax.inject.Inject
 import javax.inject.Provider
+import com.android.launcher3.model.data.WidgetStackInfo
 
 /**
  * All the data stored in-memory and managed by the LauncherModel
@@ -129,6 +130,9 @@ constructor(
 
     @Synchronized
     fun removeItems(context: Context, items: List<ItemInfo>, owner: ModificationSource) {
+        items.forEach {
+            if (it.container >= 0) (itemsIdMap[it.container] as? WidgetStackInfo)?.remove(it)
+        }
         mutableWorkspaceData.modifyItems { items.forEach { remove(it.id) } }
 
         repo

@@ -67,6 +67,7 @@ import com.android.launcher3.widget.LauncherAppWidgetProviderInfo
 import com.android.launcher3.widget.PendingAddWidgetInfo
 import com.android.launcher3.widget.WidgetManagerHelper
 import com.android.launcher3.widgetpicker.datasource.WidgetCreatorAppPackageProvider
+import com.android.launcher3.widgetstack.WidgetStacks
 
 /** Class to create default set of long-press options. */
 object WorkspaceLongPressOptions {
@@ -80,6 +81,7 @@ object WorkspaceLongPressOptions {
         if (Flags.enablePapercutHitContextMenuChanges()) {
             addHomeScreenFilesOptions(ctx)
             addWidgetsOption(ctx)
+            addWidgetStackOption(ctx)
             addWallpaperOption()
             addFolderShapeOption()
             addNotificationDotToggle(ctx)
@@ -89,6 +91,7 @@ object WorkspaceLongPressOptions {
             addWallpaperOption()
             addFolderShapeOption()
             addWidgetsOption(ctx)
+            addWidgetStackOption(ctx)
             addEditHomeScreenOption()
             addAllAppsOption()
             addFolderCreationOption()
@@ -169,6 +172,21 @@ object WorkspaceLongPressOptions {
                     LAUNCHER_WIDGETSTRAY_BUTTON_TAP_OR_LONGPRESS,
                 ) { ac, _, _ ->
                     openWidgetPicker(ac.asContext())
+                }
+            )
+        }
+    }
+
+    private fun MutableList<PopupData>.addWidgetStackOption(ctx: Context) {
+        if (ctx.resources.getBoolean(R.bool.config_widgets_enabled)) {
+            add(
+                PopupData(
+                    R.drawable.ic_widget,
+                    R.string.widget_stack_add,
+                    SYSTEM_SHORTCUT,
+                    IGNORE,
+                ) { ac, _, _ ->
+                    (ac as? Launcher)?.let { WidgetStacks.create(it) }
                 }
             )
         }
@@ -473,13 +491,16 @@ object WorkspaceLongPressOptions {
 
     /** Opens the widget picker UI. Returns true if opened. */
     @JvmStatic
-    fun openWidgetPicker(ctx: Context): Boolean {
+    @JvmOverloads
+    fun openWidgetPicker(ctx: Context, targetStackId: Int = ItemInfo.NO_ID): Boolean {
         if (ctx.packageManager.isSafeMode) {
             Toast.makeText(ctx, R.string.safemode_widget_error, Toast.LENGTH_SHORT).show()
             return false
         } else if (ctx is Activity) {
             val intent = Intent(Intent.ACTION_PICK)
             intent.setPackage(ctx.packageName)
+            // The widget picked there goes into this stack
+            intent.putExtra(EXTRA_TARGET_STACK_ID, targetStackId)
             ctx.startActivity(intent)
         } else {
             val intent =
@@ -497,6 +518,9 @@ object WorkspaceLongPressOptions {
     /** Returns the ID of the currently displayed screen. */
     private val Launcher.currentScreenId
         get() = workspace.run { getScreenIdForPageIndex(currentPage) }
+
+    /** Intent extra naming the widget stack which the widget picker adds to. */
+    const val EXTRA_TARGET_STACK_ID = "com.android.launcher3.extra.TARGET_STACK_ID"
 
     // An intent extra to indicate the horizontal scroll of the wallpaper.
     private const val EXTRA_WALLPAPER_OFFSET = "com.android.launcher3.WALLPAPER_OFFSET"
