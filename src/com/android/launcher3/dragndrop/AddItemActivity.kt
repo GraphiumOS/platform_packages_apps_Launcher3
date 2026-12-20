@@ -17,6 +17,7 @@ package com.android.launcher3.dragndrop
 
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.os.Build
 import android.os.Bundle
@@ -121,6 +122,12 @@ open class AddItemActivity :
             return
         }
 
+        if (isAddedWithoutAsking(info)) {
+            checkNotNull(window).clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            onPlaceAutomaticallyClick(/* v= */ null)
+            return
+        }
+
         window?.decorView?.setViewTreeOnBackPressedDispatcherOwner(this)
 
         // Wait for activity slide in to happen before starting sheet open animation.
@@ -141,6 +148,16 @@ open class AddItemActivity :
             ACTIVITY_SLIDE_IN_DURATION_MS,
         )
     }
+
+    /**
+     * The preinstalled widgets app adds its widgets at once, as its own button already confirms
+     * it. An app can only ask to pin its own widgets, so the provider tells who is asking.
+     */
+    private fun isAddedWithoutAsking(appInfo: ApplicationInfo): Boolean =
+        pinItemRequest.requestType == LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET &&
+            pinItemRequest.getAppWidgetProviderInfo(this)?.provider?.packageName ==
+                GRAPHIUM_WIDGETS_PACKAGE &&
+            appInfo.flags and ApplicationInfo.FLAG_SYSTEM != 0
 
     override fun onPause() {
         super.onPause()
@@ -317,6 +334,7 @@ open class AddItemActivity :
 
         private const val REQUEST_BIND_APPWIDGET = 1
         private const val STATE_EXTRA_WIDGET_ID = "state.widget.id"
+        private const val GRAPHIUM_WIDGETS_PACKAGE = "com.graphium.widgetprovider"
 
         private fun PackageItemInfo.toPackageUserKey() =
             if (widgetCategory != -1) {
