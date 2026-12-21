@@ -3273,6 +3273,14 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
         mDragOverView = mDragTargetLayout.getChildAt(mTargetCell[0], mTargetCell[1]);
         ItemInfo info = dragObject.dragInfo;
+        if (mDragMode == DRAG_MODE_REORDER && mDragOverView instanceof FolderIcon largeFolder
+                && largeFolder.isLargeFolder() && largeFolder.acceptDrop(info)) {
+            // Over the tile of a large folder that takes the app, nothing makes room: the
+            // preview of a reorder would have moved the folder, or kept it from taking the app
+            mReorderAlarm.cancelAlarm();
+            mDragTargetLayout.revertTempState();
+            setDragMode(DRAG_MODE_NONE);
+        }
         boolean userFolderPending = willCreateUserFolder(info, mDragOverView, false);
         if (mDragMode == DRAG_MODE_NONE && userFolderPending) {
             mMSDLPlayerWrapper.playToken(MSDLToken.DRAG_INDICATOR_DISCRETE);
