@@ -39,14 +39,16 @@ import com.android.launcher3.touch.ItemLongClickListener;
 import com.android.launcher3.views.BaseDragLayer;
 
 /**
- * The controls of a Gfolder, shown after a long press: a handle on each side to resize it and an
- * icon at its top right to remove it. No outline is drawn. Dragging the folder moves it and a tap
+ * The controls of a Gfolder, shown after a long press: a round handle on its bottom right corner
+ * (which resizes both ways) to resize it, and an icon at its top right to remove it. No outline is drawn. Dragging the folder moves it and a tap
  * outside hides the controls.
  */
 final class GfolderEditFrame extends AbstractFloatingView {
 
     private static final int REMOVE_RADIUS_DP = 12;
     private static final int REMOVE_INSET_DP = 10;
+    private static final int CORNER_RADIUS_DP = 12;
+    private static final int CORNER_HIT_DP = 26;
 
     private final Launcher mLauncher;
     private final Gfolder mFolder;
@@ -117,13 +119,9 @@ final class GfolderEditFrame extends AbstractFloatingView {
         return glass;
     }
 
-    /** The middles of the left, right, top and bottom sides, with the way each one resizes. */
-    private static float[][] handles(RectF glass) {
-        return new float[][] {
-                {glass.left, glass.centerY(), -1, 0},
-                {glass.right, glass.centerY(), 1, 0},
-                {glass.centerX(), glass.top, 0, -1},
-                {glass.centerX(), glass.bottom, 0, 1}};
+    /** The round handle on the bottom right corner, which resizes both ways. */
+    private static float[] cornerHandle(RectF glass) {
+        return new float[] {glass.right, glass.bottom, 1, 1};
     }
 
     @Override
@@ -132,12 +130,21 @@ final class GfolderEditFrame extends AbstractFloatingView {
         mDrawnBounds.set(mFolder.boundsInDragLayer(mLauncher.getDragLayer()));
         RectF glass = glassIn(new RectF(mDrawnBounds));
         mPaint.setStyle(Paint.Style.FILL);
-        for (float[] handle : handles(glass)) {
-            mPaint.setColor(0xFFFFFFFF);
-            canvas.drawCircle(handle[0], handle[1], 9 * mDensity, mPaint);
-            mPaint.setColor(0xFF4285F4);
-            canvas.drawCircle(handle[0], handle[1], 6 * mDensity, mPaint);
-        }
+
+        // The round handle on the bottom right corner is the only one: it resizes both ways
+        float[] corner = cornerHandle(glass);
+        mPaint.setColor(0xFFFFFFFF);
+        canvas.drawCircle(corner[0], corner[1], CORNER_RADIUS_DP * mDensity, mPaint);
+        mPaint.setColor(0xFF4285F4);
+        canvas.drawCircle(corner[0], corner[1], (CORNER_RADIUS_DP - 3) * mDensity, mPaint);
+        mPaint.setColor(0xFFFFFFFF);
+        mPaint.setStrokeWidth(2 * mDensity);
+        mPaint.setStrokeCap(Paint.Cap.ROUND);
+        float a = 4 * mDensity;
+        canvas.drawLine(corner[0] - a, corner[1] + a, corner[0] + a, corner[1] - a, mPaint);
+        canvas.drawLine(corner[0] + a * 0.1f, corner[1] + a, corner[0] + a,
+                corner[1] + a * 0.1f, mPaint);
+        mPaint.setStrokeCap(Paint.Cap.BUTT);
 
         float cx = glass.right - REMOVE_INSET_DP * mDensity;
         float cy = glass.top + REMOVE_INSET_DP * mDensity;
@@ -253,8 +260,9 @@ final class GfolderEditFrame extends AbstractFloatingView {
         if (mPressedRemove || mPressedShape) return;
 
         RectF glass = glassIn(frame());
-        for (float[] handle : handles(glass)) {
-            if (Math.hypot(mDownX - handle[0], mDownY - handle[1]) <= 24 * mDensity) {
+        float[][] all = {cornerHandle(glass)};
+        for (float[] handle : all) {
+            if (Math.hypot(mDownX - handle[0], mDownY - handle[1]) <= CORNER_HIT_DP * mDensity) {
                 mHandleX = (int) handle[2];
                 mHandleY = (int) handle[3];
                 mStartCellX = mFolder.icon().mInfo.cellX;

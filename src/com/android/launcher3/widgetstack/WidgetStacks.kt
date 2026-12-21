@@ -340,7 +340,16 @@ object WidgetStacks {
         }
 
         layout.markCellsAsUnoccupiedForView(stack)
-        val fits = layout.isRegionVacant(cellX, cellY, spanX, spanY)
+        var fits = layout.isRegionVacant(cellX, cellY, spanX, spanY)
+        if (!fits) {
+            // The other items give way, the way they do when a widget is resized
+            val direction =
+                intArrayOf(
+                    if (spanX == info.spanX) 0 else if (cellX != info.cellX) -1 else 1,
+                    if (spanY == info.spanY) 0 else if (cellY != info.cellY) -1 else 1,
+                )
+            fits = layout.createAreaForResize(cellX, cellY, spanX, spanY, stack, direction, true)
+        }
         if (fits) {
             val lp = stack.layoutParams as CellLayoutLayoutParams
             lp.cellX = cellX

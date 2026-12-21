@@ -41,8 +41,8 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
- * The controls of a widget stack, shown after a long press: a handle on each side to resize it and
- * buttons to remove the stack, remove or take out the widget shown, and add one. Dragging the stack
+ * The controls of a widget stack, shown after a long press: a handle on each side and a round one
+ * on the bottom right corner (which resizes both ways) to resize it, and buttons to remove the stack, remove or take out the widget shown, and add one. Dragging the stack
  * moves it and a tap outside hides the controls.
  */
 @SuppressLint("ViewConstructor")
@@ -135,6 +135,9 @@ private constructor(private val launcher: Launcher, private val stack: WidgetSta
             Triple(frame.centerX() to frame.bottom, 0, 1),
         )
 
+    /** The round handle on the bottom right corner, which resizes both width and height. */
+    private fun cornerHandle(frame: RectF) = Triple(frame.right to frame.bottom, 1, 1)
+
     private fun buttons(frame: RectF): List<Pair<Button, Pair<Float, Float>>> {
         val inset = BUTTON_INSET_DP * density
         val hasWidget = stack.pageCount > 0
@@ -205,6 +208,21 @@ private constructor(private val launcher: Launcher, private val stack: WidgetSta
                 center.second - (paint.ascent() + paint.descent()) / 2,
                 paint,
             )
+        }
+        // The corner handle is bigger than the others, so it shows it takes both ways
+        cornerHandle(frame).first.let { (x, y) ->
+            paint.color = -1
+            canvas.drawCircle(x, y, CORNER_RADIUS_DP * density, paint)
+            paint.color = 0xFF4285F4.toInt()
+            canvas.drawCircle(x, y, (CORNER_RADIUS_DP - 3) * density, paint)
+            paint.color = -1
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 2 * density
+            paint.strokeCap = Paint.Cap.ROUND
+            val a = 4 * density
+            canvas.drawLine(x - a, y + a, x + a, y - a, paint)
+            canvas.drawLine(x + a * 0.1f, y + a, x + a, y + a * 0.1f, paint)
+            paint.style = Paint.Style.FILL
         }
         listButton(frame)?.let {
             paint.textSize = 14 * density
@@ -281,13 +299,22 @@ private constructor(private val launcher: Launcher, private val stack: WidgetSta
         handleX = 0
         handleY = 0
         pressedInside = false
-        pressed = buttonAt(downX, downY)
+        val frame = frame()
+        // The corner handle comes first: the "add" button is close to it, inside the frame
+        val corner = cornerHandle(frame)
+        val cornerTouched =
+            hypot(downX - corner.first.first, downY - corner.first.second) <=
+                CORNER_HIT_DP * density
+        pressed = if (cornerTouched) null else buttonAt(downX, downY)
         if (pressed != null) return
 
-        val frame = frame()
         val handle =
-            handles(frame).firstOrNull {
-                hypot(downX - it.first.first, downY - it.first.second) <= 24 * density
+            if (cornerTouched) {
+                corner
+            } else {
+                handles(frame).firstOrNull {
+                    hypot(downX - it.first.first, downY - it.first.second) <= 24 * density
+                }
             }
         if (handle != null) {
             handleX = handle.second
@@ -385,6 +412,8 @@ private constructor(private val launcher: Launcher, private val stack: WidgetSta
 
     companion object {
         private const val BUTTON_INSET_DP = 18
+        private const val CORNER_RADIUS_DP = 12
+        private const val CORNER_HIT_DP = 22
 
         fun show(launcher: Launcher, stack: WidgetStackView) {
             if (stack.cellLayout() == null) return

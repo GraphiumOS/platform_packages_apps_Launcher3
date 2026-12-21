@@ -65,6 +65,45 @@ public final class GfolderLayout {
                 : places + (places - 1 - place) * (APPS_PER_PLACE - 1) + position - 1;
     }
 
+    private GfolderLayout() {}
+
+    /**
+     * The layout a fraction {@code t} (0 to 1) of the way from {@code from} to {@code to}: the
+     * glass and every app are between their places in the two. An app that is only in {@code to}
+     * is already in its place.
+     */
+    static GfolderLayout blend(GfolderLayout from, GfolderLayout to, float t) {
+        GfolderLayout out = new GfolderLayout();
+        lerp(out.glass, from.glass, to.glass, t);
+        for (Slot target : to.slots) {
+            Slot slot = new Slot(target.place, target.index, target.isSplit);
+            Slot start = target.index >= 0 ? from.slotOf(target.index) : null;
+            if (start == null) {
+                slot.hit.set(target.hit);
+                slot.icon.set(target.icon);
+            } else {
+                lerp(slot.hit, start.hit, target.hit, t);
+                lerp(slot.icon, start.icon, target.icon, t);
+            }
+            out.slots.add(slot);
+        }
+        return out;
+    }
+
+    private static void lerp(RectF out, RectF a, RectF b, float t) {
+        out.set(a.left + (b.left - a.left) * t, a.top + (b.top - a.top) * t,
+                a.right + (b.right - a.right) * t, a.bottom + (b.bottom - a.bottom) * t);
+    }
+
+    /** Moves everything, to follow the corner of the folder it is drawn in. */
+    void offset(float dx, float dy) {
+        glass.offset(dx, dy);
+        for (Slot slot : slots) {
+            slot.hit.offset(dx, dy);
+            slot.icon.offset(dx, dy);
+        }
+    }
+
     public GfolderLayout(float width, float height, int spanX, int spanY, int count,
             float iconSize, float density) {
         float margin = 4 * density;

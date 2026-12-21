@@ -16,4 +16,5 @@
         <item>100</item>
         <item>115</item>
     </string-array>
+    <string name="resize_frame_corner_handle">Drag to resize</string>
 </resources>

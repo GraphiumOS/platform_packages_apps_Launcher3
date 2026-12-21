@@ -17,6 +17,9 @@ package com.android.launcher3.Gfolder;
 
 import static com.android.launcher3.LauncherSettings.Favorites.CONTAINER_DESKTOP;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
@@ -25,6 +28,7 @@ import android.graphics.RectF;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.animation.PathInterpolator;
 
 import com.android.app.animation.Interpolators;
 import com.android.launcher3.CellLayout;
@@ -56,6 +60,12 @@ import java.util.List;
 public final class Gfolder {
 
     private static final int DROP_DURATION = 300;
+    private static final int RESIZE_DURATION = 240;
+
+    /** Where the apps and the glass were when the folder was last resized, while they glide. */
+    private GfolderLayout mResizeFrom;
+    private float mResizeT;
+    private ValueAnimator mResizeAnimator;
 
     private String mContentScaleKey;
     private float mContentScale = 1f;
@@ -123,8 +133,51 @@ public final class Gfolder {
         return layoutFor(mIcon.getWidth(), mIcon.getHeight());
     }
 
+    /** What is drawn now: the layout, or the way to it while the folder changes its size. */
+    private GfolderLayout displayedLayout() {
+        GfolderLayout layout = layout();
+        return mResizeFrom == null ? layout : GfolderLayout.blend(mResizeFrom, layout, mResizeT);
+    }
+
     public void draw(Canvas canvas) {
-        mRenderer.draw(canvas, layout(), items(), capacity(), mHidden);
+        mRenderer.draw(canvas, displayedLayout(), items(), capacity(), mHidden);
+    }
+
+    /**
+     * Takes the folder from how it looks now to the layout of its new size: the glass and each
+     * app glide to their new places. {@code from} is in the coordinates of the folder before the
+     * resize, which is moved by (dx, dy) to the corner of the folder after it.
+     */
+    private void animateResize(GfolderLayout from, float dx, float dy) {
+        if (mResizeAnimator != null) mResizeAnimator.cancel();
+        from.offset(dx, dy);
+        mResizeFrom = from;
+        mResizeT = 0f;
+        mResizeAnimator = ValueAnimator.ofFloat(0f, 1f);
+        mResizeAnimator.setDuration(RESIZE_DURATION);
+        mResizeAnimator.setInterpolator(new PathInterpolator(0.2f, 0f, 0f, 1f));
+        mResizeAnimator.addUpdateListener(a -> {
+            mResizeT = (float) a.getAnimatedValue();
+            mIcon.invalidate();
+        });
+        mResizeAnimator.addListener(new AnimatorListenerAdapter() {
+            private boolean mCancelled;
+
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                mCancelled = true;
+            }
+
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                // A newer resize has taken over when this one is cancelled
+                if (mCancelled) return;
+                mResizeFrom = null;
+                mResizeAnimator = null;
+                mIcon.invalidate();
+            }
+        });
+        mResizeAnimator.start();
     }
 
     GfolderRenderer renderer() {
@@ -156,6 +209,9 @@ public final class Gfolder {
 
     public void onDetached() {
         mIcon.removeCallbacks(mExpandWhenLoaded);
+        if (mResizeAnimator != null) mResizeAnimator.cancel();
+        mResizeFrom = null;
+        mResizeAnimator = null;
         mRenderer.reset();
     }
 
@@ -272,8 +328,26 @@ public final class Gfolder {
             return false;
         }
 
+        // How it looks now, for the glide to the new size
+        ItemInfo info = mIcon.mInfo;
+        GfolderLayout before = displayedLayout();
+        Rect oldCells = new Rect();
+        cellLayout.cellToRect(info.cellX, info.cellY, info.spanX, info.spanY, oldCells);
+        int oldSpanX = info.spanX;
+        int oldSpanY = info.spanY;
+        int oldCellX = info.cellX;
+        int oldCellY = info.cellY;
+
         cellLayout.markCellsAsUnoccupiedForView(mIcon);
         boolean fits = cellLayout.isRegionVacant(cellX, cellY, spanX, spanY);
+        if (!fits) {
+            // The other items give way, the way they do when a widget is resized
+            int[] direction = {
+                    spanX == oldSpanX ? 0 : cellX != oldCellX ? -1 : 1,
+                    spanY == oldSpanY ? 0 : cellY != oldCellY ? -1 : 1};
+            fits = cellLayout.createAreaForResize(cellX, cellY, spanX, spanY, mIcon, direction,
+                    true);
+        }
         if (fits) {
             CellLayoutLayoutParams lp = (CellLayoutLayoutParams) mIcon.getLayoutParams();
             lp.setCellX(cellX);
@@ -288,6 +362,9 @@ public final class Gfolder {
         }
         cellLayout.markCellsAsOccupiedForView(mIcon);
         if (fits) {
+            Rect newCells = new Rect();
+            cellLayout.cellToRect(cellX, cellY, spanX, spanY, newCells);
+            animateResize(before, oldCells.left - newCells.left, oldCells.top - newCells.top);
             mIcon.requestLayout();
             mIcon.invalidate();
         }

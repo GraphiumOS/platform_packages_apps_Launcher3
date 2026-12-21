@@ -100,6 +100,7 @@ import com.android.launcher3.widget.resize.ResizeFrameAnimations.lowBounceMedium
 import com.android.launcher3.widget.resize.ResizeFrameAnimations.noBounceHighStiffness
 import com.android.launcher3.widget.resize.ResizeFrameAnimations.noBounceMediumLowStiffness
 import com.android.launcher3.widget.resize.ResizeFrameDimensions.BorderWidth
+import com.android.launcher3.widget.resize.ResizeFrameDimensions.CornerPadding
 import com.android.launcher3.widget.resize.ResizeFrameDimensions.DotPadding
 import com.android.launcher3.widget.resize.ResizeFrameDimensions.ResizeButtonContentSize
 import com.android.launcher3.widget.resize.ResizeFrameDimensions.TouchTargetSize
@@ -147,6 +148,10 @@ fun ResizeFrame(viewModel: ResizeFrameViewModel, onInteraction: () -> Unit, onDi
             onDrag = viewModel::onDrag,
             onDragEnd = viewModel::onDragEnd,
             onDismiss = onDismiss,
+            onCornerDragStart = {
+                onInteraction()
+                viewModel.onCornerDragStart()
+            },
         )
     }
 }
@@ -171,6 +176,7 @@ fun ResizeFrame(
     onDrag: (Offset) -> Unit,
     onDragEnd: () -> Unit,
     onDismiss: () -> Unit,
+    onCornerDragStart: () -> Unit = {},
 ) {
     // Parent leaves extra space for resize buttons, so we inset border by this space.
     val borderInset = TouchTargetSize
@@ -207,6 +213,7 @@ fun ResizeFrame(
                 onDrag = onDrag,
                 onDragEnd = onDragEnd,
                 onDismiss = onDismiss,
+                onCornerDragStart = onCornerDragStart,
             )
         }
     }
@@ -233,6 +240,7 @@ private fun BoxScope.DraggableEdges(
     onDrag: (Offset) -> Unit,
     onDragEnd: () -> Unit,
     onDismiss: () -> Unit,
+    onCornerDragStart: () -> Unit,
 ) {
     @Composable
     fun Content(edge: Edge) {
@@ -282,6 +290,81 @@ private fun BoxScope.DraggableEdges(
     if (handlesState.top) Content(Edge.Top)
     if (handlesState.right) Content(Edge.Right)
     if (handlesState.bottom) Content(Edge.Bottom)
+    // Drawn last, so it takes the touches over the edges around the corner
+    if (handlesState.right && handlesState.bottom) {
+        CornerHandle(
+            draggingHandles = draggingHandles,
+            onDragStart = onCornerDragStart,
+            onDrag = onDrag,
+            onDragEnd = onDragEnd,
+        )
+    }
+}
+
+/**
+ * The round handle on the bottom right corner of the frame: dragging it resizes the widget both in
+ * width and height, following the finger.
+ */
+@Composable
+private fun BoxScope.CornerHandle(
+    draggingHandles: DraggingHandles?,
+    onDragStart: () -> Unit,
+    onDrag: (Offset) -> Unit,
+    onDragEnd: () -> Unit,
+    backgroundColor: Color = colorResource(R.color.materialColorPrimary),
+    borderColor: Color = colorResource(R.color.materialColorOnPrimary),
+) {
+    val description = stringResource(R.string.resize_frame_corner_handle)
+    // Read here, as it can only be read where the function is composable, not in the offset below
+    val touchTargetSize = TouchTargetSize
+    val visible =
+        draggingHandles == null ||
+            (draggingHandles.horizontal == Edge.Right && draggingHandles.vertical == Edge.Bottom)
+
+    AnimatedVisibility(
+        visible = visible,
+        enter =
+            fadeIn(animationSpec = noBounceHighStiffness()) +
+                scaleIn(initialScale = 0.33f, animationSpec = noBounceHighStiffness()),
+        exit =
+            fadeOut(animationSpec = noBounceHighStiffness()) +
+                scaleOut(targetScale = 0.33f, animationSpec = noBounceHighStiffness()),
+        modifier =
+            Modifier.requiredSize(touchTargetSize)
+                .align(Alignment.BottomEnd)
+                // The frame border is inset by the touch target size from the bottom right
+                // corner, so this centers the handle over the corner of the border.
+                .offset {
+                    val offsetAmount = touchTargetSize.roundToPx() / 2
+                    IntOffset(x = -offsetAmount, y = -offsetAmount)
+                },
+    ) {
+        Box(
+            modifier =
+                Modifier.testTag(resId = "widget_resize_corner_handle")
+                    .requiredSize(touchTargetSize)
+                    .systemGestureExclusion() // So predictive back doesn't conflict with it.
+                    .semantics {
+                        role = Role.Button
+                        contentDescription = description
+                    }
+                    .pointerInput(Unit) {
+                        detectDragGestures(
+                            onDragStart = { onDragStart() },
+                            onDragEnd = onDragEnd,
+                            onDragCancel = onDragEnd,
+                            onDrag = { change, dragAmount ->
+                                change.consume()
+                                onDrag(dragAmount)
+                            },
+                        )
+                    }
+                    .padding(CornerPadding)
+                    .border(width = BorderWidth, color = borderColor, shape = CircleShape)
+                    .padding(BorderWidth)
+                    .background(color = backgroundColor, shape = CircleShape)
+        )
+    }
 }
 
 /** A draggable edge that displays either a resize handle (dot) OR the + / - buttons. */
@@ -701,6 +784,9 @@ private object ResizeFrameAnimations {
 private object ResizeFrameDimensions {
     val BorderWidth = 2.dp
     val DotPadding = 16.dp
+
+    /** Padding of the corner handle in the touch target: it is bigger than the dot handles. */
+    val CornerPadding = 10.dp
 
     val TouchTargetSize
         @Composable get() = dimensionResource(R.dimen.resize_frame_touch_target_size)

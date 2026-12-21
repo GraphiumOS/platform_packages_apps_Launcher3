@@ -145,6 +145,21 @@ class ResizeFrameViewModel(
         resizeManager.beginResizeSession(horizontal, vertical)
     }
 
+    /**
+     * Called when the user starts dragging the round handle on the bottom right corner, which
+     * resizes both ways at once, as far as the widget can be resized in each way.
+     */
+    fun onCornerDragStart() {
+        val horizontal = Edge.Right.takeIf { handlesState.right }
+        val vertical = Edge.Bottom.takeIf { handlesState.bottom }
+        if (horizontal == null && vertical == null) return
+
+        resizeButtonsState = null // hide buttons
+        totalDragAmount = Offset.Zero
+        draggingHandles = DraggingHandles(horizontal, vertical)
+        resizeManager.beginResizeSession(horizontal, vertical)
+    }
+
     fun onDrag(dragAmount: Offset) {
         val handles = draggingHandles ?: return
         totalDragAmount += dragAmount
