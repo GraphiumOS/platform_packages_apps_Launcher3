@@ -99,6 +99,7 @@ public class ItemClickHandler {
         if (!launcher.getWorkspace().isFinishedSwitchingState()) return;
 
         Trace.beginSection("ItemClickHandler#onClick");
+        v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
         Object tag = v.getTag();
         if (tag instanceof WorkspaceItemInfo) {
             onClickAppShortcut(v, (WorkspaceItemInfo) tag, launcher);

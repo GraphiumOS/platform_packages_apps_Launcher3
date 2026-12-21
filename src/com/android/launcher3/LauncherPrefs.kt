@@ -357,6 +357,9 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         /** Home screen icon size in percent of the grid's own size. */
         @JvmField val ICON_SCALE = backedUpItem("pref_icon_scale", "100")
 
+        /** Order of the app drawer: "name", "recent" (newest installed first) or "category". */
+        @JvmField val DRAWER_SORT = backedUpItem("pref_drawer_sort", "name")
+
         /** Package of the chosen icon pack, or empty for the apps' own icons. */
         @JvmField val ICON_PACK = backedUpItem("pref_icon_pack", "")
 

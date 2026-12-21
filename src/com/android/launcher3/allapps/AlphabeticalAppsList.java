@@ -26,7 +26,10 @@ import static com.android.launcher3.allapps.SectionDecorationInfo.ROUND_NOTHING;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_PRIVATE_SPACE_PREINSTALLED_APPS_COUNT;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_PRIVATE_SPACE_USER_INSTALLED_APPS_COUNT;
 
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.style.ImageSpan;
@@ -37,6 +40,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.recyclerview.widget.DiffUtil;
 
 import com.android.launcher3.Flags;
+import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
 import com.android.launcher3.model.data.AppInfo;
@@ -47,6 +51,8 @@ import com.android.launcher3.views.ActivityContext;
 
 import java.io.PrintWriter;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -115,6 +121,9 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
     private int mNumAppsPerRowAllApps;
     private int mNumAppRowsInAdapter;
     private Predicate<ItemInfo> mItemFilter;
+
+    private boolean mSortByName = true;
+    private final Map<ComponentName, String> mSectionLabels = new HashMap<>();
 
     public AlphabeticalAppsList(ActivityContext activityContext, @Nullable AllAppsStore appsStore,
             WorkProfileManager workProfileManager, PrivateProfileManager privateProfileManager) {
@@ -285,6 +294,13 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
                     .values()
                     .stream()
                     .flatMap(ArrayList::stream);
+        }
+
+        String order = LauncherPrefs.get(mActivityContext.asContext()).get(LauncherPrefs.DRAWER_SORT);
+        mSortByName = !"recent".equals(order) && !"category".equals(order);
+        mSectionLabels.clear();
+        if (!mSortByName) {
+            appSteam = reorder(appSteam, order);
         }
 
         appSteam.forEachOrdered(mApps::add);
@@ -507,7 +523,9 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
                 mAdapterItems.add(AdapterItem.asApp(info));
             }
 
-            String sectionName = info.sectionName;
+            // Letters mean nothing in the other orders: use the category, or one single section.
+            String sectionName = mSortByName || hasPrivateApps ? info.sectionName
+                    : mSectionLabels.getOrDefault(info.componentName, "#");
             // Create a new section if the section names do not match
             if (!sectionName.equals(lastSectionName)) {
                 Log.d(TAG, "addAppsWithSections: adding sectionName: " + sectionName
@@ -522,6 +540,43 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
             position++;
         }
         return position;
+    }
+
+    /** Orders the name sorted apps by install time or by category, keeping names as the tie. */
+    private Stream<AppInfo> reorder(Stream<AppInfo> apps, String order) {
+        Context context = mActivityContext.asContext();
+        PackageManager pm = context.getPackageManager();
+        boolean recent = "recent".equals(order);
+        String other = context.getString(R.string.drawer_category_other);
+        Map<AppInfo, Long> installed = new HashMap<>();
+        Map<AppInfo, String> categories = new HashMap<>();
+        List<AppInfo> list = apps.collect(Collectors.toList());
+        for (AppInfo info : list) {
+            long time = 0;
+            CharSequence category = null;
+            try {
+                String pkg = info.getTargetPackage();
+                if (recent) {
+                    time = pm.getPackageInfo(pkg, 0).firstInstallTime;
+                } else {
+                    category = ApplicationInfo.getCategoryTitle(
+                            context, pm.getApplicationInfo(pkg, 0).category);
+                }
+            } catch (PackageManager.NameNotFoundException | NullPointerException e) {
+                // Apps of other profiles only may not be found: they go last.
+            }
+            installed.put(info, time);
+            categories.put(info, category == null ? other : category.toString());
+            if (!recent) {
+                mSectionLabels.put(info.componentName, categories.get(info));
+            }
+        }
+        // The sort is stable, so apps with the same key stay ordered by name.
+        list.sort(recent
+                ? Comparator.comparing((AppInfo info) -> installed.get(info)).reversed()
+                : Comparator.comparing((AppInfo info) -> categories.get(info).equals(other))
+                        .thenComparing(categories::get));
+        return list.stream();
     }
 
     private boolean isPrivateSpaceApp(AppInfo appInfo) {

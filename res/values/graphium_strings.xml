@@ -17,4 +17,16 @@
         <item>115</item>
     </string-array>
     <string name="resize_frame_corner_handle">Drag to resize</string>
+    <string name="drawer_sort_title">Sort apps in the app list</string>
+    <string-array name="drawer_sort_entries">
+        <item>By name</item>
+        <item>Newest first</item>
+        <item>By category</item>
+    </string-array>
+    <string-array name="drawer_sort_values" translatable="false">
+        <item>name</item>
+        <item>recent</item>
+        <item>category</item>
+    </string-array>
+    <string name="drawer_category_other">Other</string>
 </resources>

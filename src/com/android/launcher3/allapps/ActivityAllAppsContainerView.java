@@ -72,6 +72,8 @@ import com.android.launcher3.DeviceProfile.OnDeviceProfileChangeListener;
 import com.android.launcher3.DragSource;
 import com.android.launcher3.DropTarget.DragObject;
 import com.android.launcher3.Flags;
+import com.android.launcher3.LauncherPrefs;
+import com.android.launcher3.LauncherPrefChangeListener;
 import com.android.launcher3.Insettable;
 import com.android.launcher3.InsettableFrameLayout;
 import com.android.launcher3.InvariantDeviceProfile;
@@ -387,6 +389,19 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         }
     }
 
+    /** Orders the app list again when the sort setting changes. */
+    private final LauncherPrefChangeListener mSortListener = key -> {
+        if (LauncherPrefs.DRAWER_SORT.getSharedPrefKey().equals(key)) {
+            post(() -> {
+                for (AdapterHolder holder : this.mAH) {
+                    if (holder.mAppsList != null) {
+                        holder.mAppsList.onAppsUpdated();
+                    }
+                }
+            });
+        }
+    };
+
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
@@ -398,12 +413,14 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             mSearchUiDelegate.onInitializeSearchBar();
         }
         mActivityContext.addOnDeviceProfileChangeListener(this);
+        LauncherPrefs.get(getContext()).addListener(mSortListener, LauncherPrefs.DRAWER_SORT);
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         mActivityContext.removeOnDeviceProfileChangeListener(this);
+        LauncherPrefs.get(getContext()).removeListener(mSortListener, LauncherPrefs.DRAWER_SORT);
     }
 
     public SearchUiManager getSearchUiManager() {
