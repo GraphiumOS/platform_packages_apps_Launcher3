@@ -1492,8 +1492,8 @@ public class Launcher extends StatefulActivity<LauncherState>
 
         @Override
         public void onUserPresent() {
-            // The home screen grows into place when the device is unlocked
-            UnlockZoomAnimator.play(mWorkspace);
+            // The home screen items fly into place when the device is unlocked
+            UnlockZoomAnimator.play(Launcher.this);
         }
     };
 
@@ -2015,14 +2015,14 @@ public class Launcher extends StatefulActivity<LauncherState>
             }
             mStateManager.goToState(NORMAL);
         }
-        // While the device sleeps the home screen waits small, to grow at the unlock. If it is
+        // While the device sleeps the home screen items wait outside, to fly in at the unlock. If it is
         // not locked when the screen comes on, there is no unlock to wait for
         if (!isOn) {
             if (isInState(NORMAL)) {
-                UnlockZoomAnimator.prepare(mWorkspace);
+                UnlockZoomAnimator.prepare(this);
             }
         } else if (!UnlockZoomAnimator.isLocked(getSystemService(KeyguardManager.class))) {
-            UnlockZoomAnimator.reset(mWorkspace);
+            UnlockZoomAnimator.reset(this);
         }
     }
 
