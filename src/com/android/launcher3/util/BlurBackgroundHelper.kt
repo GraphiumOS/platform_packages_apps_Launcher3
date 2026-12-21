@@ -71,7 +71,28 @@ open class BlurBackgroundHelper @Inject constructor() {
             ResourceUtils.getBoolByName("config_enableBlurExpansion", Resources.getSystem(), true)
 
         @JvmStatic
-        fun isHomescreenBlurFlagEnabled() = isBlurExpansionEnabledOnDevice && blurOnMoreSurfaces()
+        fun isHomescreenBlurFlagEnabled() =
+            (isBlurExpansionEnabledOnDevice && blurOnMoreSurfaces()) || isGlassOn()
+
+        /** Graphium Glass: Frosted or Clear on turns the blur of folders and menus on. */
+        @JvmStatic
+        fun isGlassOn(): Boolean =
+            try {
+                val app = android.app.ActivityThread.currentApplication()
+                app != null &&
+                    android.provider.Settings.Global.getInt(
+                        app.contentResolver,
+                        "graphium_glass_style",
+                        2,
+                    ) != 0 &&
+                    android.provider.Settings.Global.getInt(
+                        app.contentResolver,
+                        "graphium_glass_launcher_enabled",
+                        1,
+                    ) != 0
+            } catch (e: Exception) {
+                false
+            }
 
         @JvmStatic
         fun getBlurPanelColorWithSE0(context: Context, isBlurEnabled: Boolean): Int {
