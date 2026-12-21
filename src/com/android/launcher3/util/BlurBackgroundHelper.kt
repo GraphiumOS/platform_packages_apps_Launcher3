@@ -84,6 +84,11 @@ open class BlurBackgroundHelper @Inject constructor() {
                         app.contentResolver,
                         "graphium_glass_style",
                         2,
+                    ) != 0 &&
+                    android.provider.Settings.Global.getInt(
+                        app.contentResolver,
+                        "graphium_glass_launcher_enabled",
+                        1,
                     ) != 0
             } catch (e: Exception) {
                 false
