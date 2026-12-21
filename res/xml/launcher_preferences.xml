@@ -52,6 +52,7 @@
 
     <ListPreference
         android:key="pref_icon_scale"
+        launcher:iconSpaceReserved="false"
         android:title="@string/icon_scale_title"
         android:summary="%s"
         android:entries="@array/icon_scale_entries"
@@ -61,6 +62,7 @@
 
     <ListPreference
         android:key="pref_icon_pack"
+        launcher:iconSpaceReserved="false"
         android:title="@string/icon_pack_title"
         android:summary="%s"
         android:defaultValue=""
