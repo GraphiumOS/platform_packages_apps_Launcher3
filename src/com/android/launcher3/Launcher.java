@@ -1271,6 +1271,41 @@ public class Launcher extends StatefulActivity<LauncherState>
             mStateManager.addStateListener(
                     (StateManager.StateListener<LauncherState>) a11yActionView);
         }
+
+        setupGraphiumOverlays();
+    }
+
+    private ColorOsSmartSidebar mSmartSidebar;
+    private final LauncherPrefChangeListener mGraphiumOverlayListener =
+            key -> updateGraphiumOverlays();
+
+    private void setupGraphiumOverlays() {
+        mSmartSidebar = new ColorOsSmartSidebar(this);
+        mDragLayer.addView(mSmartSidebar, new DragLayer.LayoutParams(
+                DragLayer.LayoutParams.MATCH_PARENT,
+                DragLayer.LayoutParams.MATCH_PARENT));
+        LauncherPrefs.get(this).addListener(
+                mGraphiumOverlayListener,
+                LauncherPrefs.SMART_SIDEBAR_ENABLED,
+                LauncherPrefs.SMART_SIDEBAR_APPS,
+                LauncherPrefs.ONE_HANDED_MODE_ENABLED);
+        updateGraphiumOverlays();
+    }
+
+    private void updateGraphiumOverlays() {
+        LauncherPrefs prefs = LauncherPrefs.get(this);
+        if (mSmartSidebar != null) {
+            boolean enabled = prefs.get(LauncherPrefs.SMART_SIDEBAR_ENABLED);
+            mSmartSidebar.setVisibility(enabled ? View.VISIBLE : View.GONE);
+            if (enabled) {
+                mSmartSidebar.rebuildItems();
+            }
+        }
+        if (mWorkspace != null) {
+            boolean oneHanded = prefs.get(LauncherPrefs.ONE_HANDED_MODE_ENABLED);
+            float offset = oneHanded ? getResources().getDisplayMetrics().heightPixels * 0.14f : 0f;
+            mWorkspace.animate().translationY(offset).setDuration(220L).start();
+        }
     }
 
     /**
@@ -1702,6 +1737,11 @@ public class Launcher extends StatefulActivity<LauncherState>
         LauncherAppState.getIDP(this).removeOnChangeListener(this);
         mOverlayManager.onActivityDestroyed();
         PillColorProvider.getInstance(mWorkspace.getContext()).unregisterObserver();
+        LauncherPrefs.get(this).removeListener(
+                mGraphiumOverlayListener,
+                LauncherPrefs.SMART_SIDEBAR_ENABLED,
+                LauncherPrefs.SMART_SIDEBAR_APPS,
+                LauncherPrefs.ONE_HANDED_MODE_ENABLED);
     }
 
     public LauncherAccessibilityDelegate getAccessibilityDelegate() {

@@ -50,7 +50,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A home screen folder of 2x2 cells or more, drawn as a tile that its apps are used from directly:
+ * A home screen folder of two cells or more (1x2, 2x1, 2x2, ...), drawn as a tile that its apps are used from directly:
  * tapping an app opens it and long pressing one drags it. A tap on free space does nothing, a long
  * press there drags the folder and shows its frame.
  *
@@ -88,7 +88,7 @@ public final class Gfolder {
     public boolean isActive() {
         ItemInfo info = mIcon.mInfo;
         return info != null && info.container == CONTAINER_DESKTOP
-                && info.spanX >= GfolderLayout.MIN_SPAN && info.spanY >= GfolderLayout.MIN_SPAN;
+                && GfolderLayout.isLargeSpan(info.spanX, info.spanY);
     }
 
     private List<ItemInfo> items() {
@@ -306,7 +306,7 @@ public final class Gfolder {
     public boolean expandToMinimum() {
         int x = mIcon.mInfo.cellX;
         int y = mIcon.mInfo.cellY;
-        int span = GfolderLayout.MIN_SPAN;
+        int span = 2;
         return resizeTo(x, y, span, span) || resizeTo(x - 1, y, span, span)
                 || resizeTo(x, y - 1, span, span) || resizeTo(x - 1, y - 1, span, span);
     }
@@ -318,7 +318,7 @@ public final class Gfolder {
     boolean resizeTo(int cellX, int cellY, int spanX, int spanY) {
         CellLayout cellLayout = cellLayout();
         if (cellLayout == null || mIcon.mInfo.container != CONTAINER_DESKTOP
-                || spanX < GfolderLayout.MIN_SPAN || spanY < GfolderLayout.MIN_SPAN) {
+                || !GfolderLayout.isLargeSpan(spanX, spanY)) {
             return false;
         }
         int newCapacity = GfolderLayout.capacity(spanX, spanY);

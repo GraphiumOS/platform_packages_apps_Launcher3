@@ -40,6 +40,7 @@ import androidx.annotation.VisibleForTesting;
 import androidx.recyclerview.widget.DiffUtil;
 
 import com.android.launcher3.Flags;
+import com.android.launcher3.GraphiumLauncherHelper;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
@@ -266,8 +267,10 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
         mPrivateApps.clear();
 
         // Filter against private space app that may show outside of Private Profile.
+        Context context = mActivityContext.asContext();
         Stream<AppInfo> appSteam = Stream.of(mAllAppsStore.getApps()).filter(
-                info -> !isPrivateSpaceApp(info));
+                info -> !isPrivateSpaceApp(info)
+                        && !GraphiumLauncherHelper.isAppHidden(context, info.getTargetPackage()));
         Stream<AppInfo> privateAppStream = Stream.of(mAllAppsStore.getApps());
 
         if (!hasSearchResults() && mItemFilter != null) {
@@ -276,6 +279,10 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
                 privateAppStream = privateAppStream
                         .filter(mPrivateProviderManager.getItemInfoMatcher());
             }
+        }
+        if (!hasSearchResults() && mSelectedCategory != null) {
+            final String categoryFilter = mSelectedCategory;
+            appSteam = appSteam.filter(info -> matchesCategoryBucket(context, info, categoryFilter));
         }
         appSteam = appSteam.sorted(mAppNameComparator);
         privateAppStream = privateAppStream.sorted(mAppNameComparator);
@@ -577,6 +584,44 @@ public class AlphabeticalAppsList implements AllAppsStore.OnUpdateListener {
                 : Comparator.comparing((AppInfo info) -> categories.get(info).equals(other))
                         .thenComparing(categories::get));
         return list.stream();
+    }
+
+    @Nullable
+    private String mSelectedCategory = null;
+
+    public void setSelectedCategory(@Nullable String category) {
+        if (!Objects.equals(mSelectedCategory, category)) {
+            mSelectedCategory = category;
+            onAppsUpdated();
+        }
+    }
+
+    @Nullable
+    public String getSelectedCategory() {
+        return mSelectedCategory;
+    }
+
+    private static boolean matchesCategoryBucket(Context context, AppInfo info, String bucket) {
+        try {
+            ApplicationInfo ai = context.getPackageManager()
+                    .getApplicationInfo(info.getTargetPackage(), 0);
+            int cat = ai.category;
+            return switch (bucket) {
+                case "games" -> cat == ApplicationInfo.CATEGORY_GAME;
+                case "social" -> cat == ApplicationInfo.CATEGORY_SOCIAL;
+                case "media" -> cat == ApplicationInfo.CATEGORY_AUDIO
+                        || cat == ApplicationInfo.CATEGORY_VIDEO
+                        || cat == ApplicationInfo.CATEGORY_IMAGE;
+                case "productivity" -> cat == ApplicationInfo.CATEGORY_PRODUCTIVITY
+                        || cat == ApplicationInfo.CATEGORY_NEWS;
+                case "tools" -> cat == ApplicationInfo.CATEGORY_MAPS
+                        || cat == ApplicationInfo.CATEGORY_ACCESSIBILITY
+                        || cat == ApplicationInfo.CATEGORY_UNDEFINED;
+                default -> true;
+            };
+        } catch (PackageManager.NameNotFoundException | NullPointerException e) {
+            return "tools".equals(bucket);
+        }
     }
 
     private boolean isPrivateSpaceApp(AppInfo appInfo) {

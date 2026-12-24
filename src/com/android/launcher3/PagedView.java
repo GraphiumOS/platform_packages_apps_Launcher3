@@ -1472,17 +1472,24 @@ public abstract class PagedView<T extends View> extends ViewGroup {
                     // test for a large move if a fling has been registered. That is, a large
                     // move to the left and fling to the right will register as a fling to the right.
 
+                    boolean wrap = shouldWrapAround() && getChildCount() > getPanelCount();
                     if (((isSignificantMove && !isDeltaLeft && !isFling) ||
-                            (isFling && !isVelocityLeft)) && mCurrentPage > 0) {
+                            (isFling && !isVelocityLeft)) && (mCurrentPage > 0 || wrap)) {
                         finalPage = returnToOriginalPage
-                                ? mCurrentPage : mCurrentPage - getPanelCount();
+                                ? mCurrentPage
+                                : (mCurrentPage > 0
+                                        ? mCurrentPage - getPanelCount()
+                                        : getChildCount() - getPanelCount());
                         runOnPageScrollsInitialized(
                                 () -> snapToPageWithVelocity(finalPage, velocity));
                     } else if (((isSignificantMove && isDeltaLeft && !isFling) ||
                             (isFling && isVelocityLeft)) &&
-                            mCurrentPage < (getChildCount() - getPanelCount())) {
+                            (mCurrentPage < (getChildCount() - getPanelCount()) || wrap)) {
                         finalPage = returnToOriginalPage
-                                ? mCurrentPage : mCurrentPage + getPanelCount();
+                                ? mCurrentPage
+                                : (mCurrentPage < (getChildCount() - getPanelCount())
+                                        ? mCurrentPage + getPanelCount()
+                                        : 0);
                         runOnPageScrollsInitialized(
                                 () -> snapToPageWithVelocity(finalPage, velocity));
                     } else {
@@ -1841,9 +1848,16 @@ public abstract class PagedView<T extends View> extends ViewGroup {
         return Math.abs(delta) > 0;
     }
 
+    protected boolean shouldWrapAround() {
+        return false;
+    }
+
     public boolean scrollLeft() {
         if (getNextPage() > 0) {
             snapToPage(getNextPage() - getPanelCount());
+            return true;
+        } else if (shouldWrapAround() && getChildCount() > getPanelCount()) {
+            snapToPage(getChildCount() - getPanelCount());
             return true;
         }
         return mAllowOverScroll;
@@ -1852,6 +1866,9 @@ public abstract class PagedView<T extends View> extends ViewGroup {
     public boolean scrollRight() {
         if (getNextPage() < getChildCount() - 1) {
             snapToPage(getNextPage() + getPanelCount());
+            return true;
+        } else if (shouldWrapAround() && getChildCount() > getPanelCount()) {
+            snapToPage(0);
             return true;
         }
         return mAllowOverScroll;

@@ -410,6 +410,45 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         /** App drawer blur strength, as a percentage of the system default radius. */
         @JvmField val DRAWER_BLUR_PERCENT = backedUpItem("pref_drawer_blur_percent", 100)
 
+        // GraphiumOS: ColorOS-inspired Customisation Centre, Drawer, Home, Gestures & Advanced
+        @JvmField val DRAWER_LABELS_HIDDEN = backedUpItem("pref_drawer_labels_hidden", false)
+        @JvmField val ICON_LABEL_SIZE_SCALE = backedUpItem("pref_icon_label_size_scale", 100)
+        @JvmField val PAGE_INDICATOR_STYLE = backedUpItem("pref_page_indicator_style", 0)
+        @JvmField val ANIMATION_SPEED_SCALE = backedUpItem("pref_animation_speed_scale", 100)
+        @JvmField val SPRING_PRESET = backedUpItem("pref_spring_preset", 0)
+        @JvmField val LAUNCHER_THEME_MODE = backedUpItem("pref_launcher_theme_mode", 0)
+        @JvmField val WORKSPACE_PADDING_SCALE = backedUpItem("pref_workspace_padding_scale", 100)
+
+        // App Drawer
+        @JvmField val DRAWER_MODE = backedUpItem("pref_drawer_mode", 0)
+        @JvmField val DRAWER_CATEGORY_TABS = backedUpItem("pref_drawer_category_tabs", true)
+        @JvmField val DRAWER_SHOW_SUGGESTIONS = backedUpItem("pref_drawer_show_suggestions", true)
+        @JvmField val DRAWER_BG_OPACITY = backedUpItem("pref_drawer_bg_opacity", 92)
+        @JvmField val DRAWER_FAST_SCROLLBAR = backedUpItem("pref_drawer_fast_scrollbar", true)
+        @JvmField val HIDDEN_APPS = backedUpItem("pref_hidden_apps", "")
+
+        // Home Screen, Transitions & Dock
+        @JvmField val INFINITE_SCROLL = backedUpItem("pref_infinite_scroll", false)
+        @JvmField val PAGE_TRANSITION_EFFECT = backedUpItem("pref_page_transition_effect", 0)
+        @JvmField val SEARCH_BAR_STYLE = backedUpItem("pref_search_bar_style", 0)
+        @JvmField val AT_A_GLANCE_ENABLED = backedUpItem("pref_at_a_glance_enabled", true)
+        @JvmField val LOCKED_APPS = backedUpItem("pref_locked_apps", "")
+
+        // Gestures, Smart Sidebar & Shelf
+        @JvmField val GESTURE_DOUBLE_TAP_LOCK = backedUpItem("pref_gesture_double_tap_lock", true)
+        @JvmField val GESTURE_SWIPE_DOWN = backedUpItem("pref_gesture_swipe_down", 1)
+        @JvmField val GESTURE_SWIPE_UP = backedUpItem("pref_gesture_swipe_up", 1)
+        @JvmField val GESTURE_THREE_FINGER_SWIPE = backedUpItem("pref_gesture_three_finger_swipe", 0)
+        @JvmField val SMART_SIDEBAR_ENABLED = backedUpItem("pref_smart_sidebar_enabled", false)
+        @JvmField val SMART_SIDEBAR_APPS = backedUpItem("pref_smart_sidebar_apps", "")
+        @JvmField val SHELF_ENABLED = backedUpItem("pref_shelf_enabled", true)
+        @JvmField val ONE_HANDED_MODE_ENABLED = backedUpItem("pref_one_handed_mode_enabled", false)
+
+        // Advanced: Counters & Profiles
+        @JvmField val NOTIFICATION_COUNTERS_ENABLED =
+            backedUpItem("pref_notification_counters_enabled", true)
+        @JvmField val ACTIVE_PROFILE_NAME = backedUpItem("pref_active_profile_name", "Default")
+
         @JvmStatic
         fun <T> backedUpItem(
             sharedPrefKey: String,

@@ -320,9 +320,10 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
 
         mDisplay = a.getInteger(R.styleable.BubbleTextView_iconDisplay, DISPLAY_WORKSPACE);
         final int defaultIconSize;
+        final float labelScale = GraphiumLauncherHelper.getLabelSizeScale(getContext());
         if (mDisplay == DISPLAY_WORKSPACE) {
             setTextSize(TypedValue.COMPLEX_UNIT_PX,
-                    mDeviceProfile.getWorkspaceProfile().getIconTextSizePx());
+                    mDeviceProfile.getWorkspaceProfile().getIconTextSizePx() * labelScale);
             setCompoundDrawablePadding(
                     mDeviceProfile.getWorkspaceProfile().getIconDrawablePaddingPx());
             defaultIconSize = mDeviceProfile.getWorkspaceProfile().getIconSizePx();
@@ -330,13 +331,13 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         } else if (mDisplay == DISPLAY_ALL_APPS || mDisplay == DISPLAY_PREDICTION_ROW
                 || mDisplay == DISPLAY_SEARCH_RESULT_APP_ROW) {
             setTextSize(TypedValue.COMPLEX_UNIT_PX,
-                    mDeviceProfile.getAllAppsProfile().getIconTextSizePx());
+                    mDeviceProfile.getAllAppsProfile().getIconTextSizePx() * labelScale);
             setCompoundDrawablePadding(
                     mDeviceProfile.getAllAppsProfile().getIconDrawablePaddingPx());
             defaultIconSize = mDeviceProfile.getAllAppsProfile().getIconSizePx();
         } else if (mDisplay == DISPLAY_FOLDER) {
             setTextSize(TypedValue.COMPLEX_UNIT_PX,
-                    mDeviceProfile.getFolderProfile().getChildTextSizePx());
+                    mDeviceProfile.getFolderProfile().getChildTextSizePx() * labelScale);
             setCompoundDrawablePadding(
                     mDeviceProfile.getFolderProfile().getChildDrawablePaddingPx());
             defaultIconSize = mDeviceProfile.getFolderProfile().getChildIconSizePx();
@@ -762,8 +763,10 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             } else {
                 setText(label);
             }
-            if (mDisplay == DISPLAY_FOLDER) {
-                // Glass folders: no app names inside folders; keep it for accessibility.
+            if (mDisplay == DISPLAY_FOLDER
+                    || (mDisplay == DISPLAY_ALL_APPS
+                            && GraphiumLauncherHelper.isDrawerLabelsHidden(getContext()))) {
+                // Glass folders or hidden drawer labels: keep label for accessibility.
                 if (contentDescription == null) {
                     setContentDescription(label);
                 }
@@ -963,6 +966,9 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
      *
      * @param canvas The canvas to draw to.
      */
+    private Paint mCounterBgPaint;
+    private Paint mCounterTextPaint;
+
     protected void drawDotIfNecessary(Canvas canvas) {
         if (!mForceHideDot && (hasDot() || mDotParams.scale > 0)) {
             getIconBounds(mDotParams.iconBounds);
@@ -970,9 +976,43 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             final int scrollX = getScrollX();
             final int scrollY = getScrollY();
             canvas.translate(scrollX, scrollY);
-            mDotRenderer.draw(canvas, mDotParams);
+            int count = mDotInfo != null ? mDotInfo.getNotificationCount() : 0;
+            if (count > 0 && mDotParams.scale > 0.4f
+                    && GraphiumLauncherHelper.isNotificationCountersEnabled(getContext())) {
+                drawCounterBadge(canvas, count);
+            } else {
+                mDotRenderer.draw(canvas, mDotParams);
+            }
             canvas.translate(-scrollX, -scrollY);
         }
+    }
+
+    private void drawCounterBadge(Canvas canvas, int count) {
+        float d = getResources().getDisplayMetrics().density;
+        if (mCounterBgPaint == null) {
+            mCounterBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            mCounterBgPaint.setStyle(Paint.Style.FILL);
+        }
+        if (mCounterTextPaint == null) {
+            mCounterTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            mCounterTextPaint.setColor(Color.WHITE);
+            mCounterTextPaint.setTextAlign(Paint.Align.CENTER);
+            mCounterTextPaint.setFakeBoldText(true);
+        }
+        mCounterBgPaint.setColor(
+                Themes.getAttrColor(getContext(), R.attr.notificationDotColor));
+        mCounterTextPaint.setTextSize(10f * d * mDotParams.scale);
+        String label = count > 99 ? "99+" : String.valueOf(count);
+        float textW = mCounterTextPaint.measureText(label);
+        float h = 16f * d * mDotParams.scale;
+        float w = Math.max(h, textW + 8f * d * mDotParams.scale);
+        float cx = mDotParams.iconBounds.right - w * 0.25f;
+        float cy = mDotParams.iconBounds.top + h * 0.35f;
+        RectF badgeRect = new RectF(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f);
+        canvas.drawRoundRect(badgeRect, h / 2f, h / 2f, mCounterBgPaint);
+        Paint.FontMetrics fm = mCounterTextPaint.getFontMetrics();
+        float textY = cy - (fm.ascent + fm.descent) / 2f;
+        canvas.drawText(label, cx, textY, mCounterTextPaint);
     }
 
     /** Draws a background behind the App Title label when required. **/

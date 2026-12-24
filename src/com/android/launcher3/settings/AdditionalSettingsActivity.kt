@@ -89,6 +89,7 @@ import androidx.compose.ui.unit.sp
 import com.android.launcher3.HotseatDockHelper
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.R
+import com.android.launcher3.settings.customisation.CustomisationCentreScreen
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -116,12 +117,9 @@ class AdditionalSettingsActivity : ComponentActivity() {
             val colorScheme =
                 if (isDark) dynamicDarkColorScheme(this) else dynamicLightColorScheme(this)
             MaterialTheme(colorScheme = colorScheme) {
-                AdditionalSettingsScreen(
+                CustomisationCentreScreen(
                     isDark = isDark,
                     onBack = { finish() },
-                    onOpenHomeSettings = {
-                        startActivity(Intent(this, SettingsActivity::class.java))
-                    },
                 )
             }
         }

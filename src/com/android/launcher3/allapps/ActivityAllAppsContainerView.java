@@ -65,6 +65,8 @@ import androidx.annotation.VisibleForTesting;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.util.Consumer;
+import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.PagerSnapHelper;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.launcher3.DeviceProfile;
@@ -72,6 +74,7 @@ import com.android.launcher3.DeviceProfile.OnDeviceProfileChangeListener;
 import com.android.launcher3.DragSource;
 import com.android.launcher3.DropTarget.DragObject;
 import com.android.launcher3.Flags;
+import com.android.launcher3.GraphiumLauncherHelper;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.LauncherPrefChangeListener;
 import com.android.launcher3.Insettable;
@@ -328,7 +331,29 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             addView(mAdditionalSettingsButton);
         }
         mSearchUiManager = (SearchUiManager) mSearchContainer;
+        mCategoryTabsBar = new ColorOsDrawerCategoryBar(getContext(), category -> {
+            for (AdapterHolder holder : mAH) {
+                if (!holder.isSearch() && holder.mAppsList != null) {
+                    holder.mAppsList.setSelectedCategory(category);
+                }
+            }
+            return kotlin.Unit.INSTANCE;
+        });
+        mCategoryTabsBar.setId(View.generateViewId());
+        RelativeLayout.LayoutParams catLp = new RelativeLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        if (!isSearchBarFloating() && !isAllAppsFloatingSearchBarEnabled()) {
+            catLp.addRule(RelativeLayout.BELOW, mSearchContainer.getId());
+        } else {
+            catLp.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+        }
+        mCategoryTabsBar.setLayoutParams(catLp);
+        mCategoryTabsBar.setVisibility(
+                GraphiumLauncherHelper.isDrawerCategoryTabsEnabled(getContext()) ? VISIBLE : GONE);
+        addView(mCategoryTabsBar);
     }
+
+    private ColorOsDrawerCategoryBar mCategoryTabsBar;
 
     private ImageButton createAdditionalSettingsButton() {
         int btnSize = getResources().getDimensionPixelSize(R.dimen.all_apps_settings_button_size);
@@ -389,18 +414,36 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         }
     }
 
-    /** Orders the app list again when the sort setting changes. */
-    private final LauncherPrefChangeListener mSortListener = key -> {
-        if (LauncherPrefs.DRAWER_SORT.getSharedPrefKey().equals(key)) {
-            post(() -> {
-                for (AdapterHolder holder : this.mAH) {
+    /** Orders the app list again when the sort or Graphium drawer settings change. */
+    private final LauncherPrefChangeListener mSortListener = this::onGraphiumPrefChanged;
+
+    private void onGraphiumPrefChanged(String key) {
+        post(() -> {
+            if (mCategoryTabsBar != null) {
+                boolean showCats = GraphiumLauncherHelper.isDrawerCategoryTabsEnabled(getContext())
+                        && !isSearching();
+                mCategoryTabsBar.setVisibility(showCats ? VISIBLE : GONE);
+                mCategoryTabsBar.refreshChips();
+            }
+            if (mFastScroller != null) {
+                boolean showFast = GraphiumLauncherHelper.isDrawerFastScrollbarEnabled(getContext())
+                        && GraphiumLauncherHelper.getDrawerMode(getContext())
+                                == GraphiumLauncherHelper.DRAWER_MODE_VERTICAL
+                        && !isSearching();
+                mFastScroller.setVisibility(showFast ? VISIBLE : GONE);
+            }
+            if (LauncherPrefs.DRAWER_MODE.getSharedPrefKey().equals(key)) {
+                rebindAdapters(true);
+            } else {
+                for (AdapterHolder holder : mAH) {
                     if (holder.mAppsList != null) {
                         holder.mAppsList.onAppsUpdated();
                     }
                 }
-            });
-        }
-    };
+            }
+            invalidate();
+        });
+    }
 
     @Override
     protected void onAttachedToWindow() {
@@ -413,14 +456,28 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             mSearchUiDelegate.onInitializeSearchBar();
         }
         mActivityContext.addOnDeviceProfileChangeListener(this);
-        LauncherPrefs.get(getContext()).addListener(mSortListener, LauncherPrefs.DRAWER_SORT);
+        LauncherPrefs.get(getContext()).addListener(
+                mSortListener,
+                LauncherPrefs.DRAWER_SORT,
+                LauncherPrefs.HIDDEN_APPS,
+                LauncherPrefs.DRAWER_CATEGORY_TABS,
+                LauncherPrefs.DRAWER_FAST_SCROLLBAR,
+                LauncherPrefs.DRAWER_MODE,
+                LauncherPrefs.DRAWER_BG_OPACITY);
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         mActivityContext.removeOnDeviceProfileChangeListener(this);
-        LauncherPrefs.get(getContext()).removeListener(mSortListener, LauncherPrefs.DRAWER_SORT);
+        LauncherPrefs.get(getContext()).removeListener(
+                mSortListener,
+                LauncherPrefs.DRAWER_SORT,
+                LauncherPrefs.HIDDEN_APPS,
+                LauncherPrefs.DRAWER_CATEGORY_TABS,
+                LauncherPrefs.DRAWER_FAST_SCROLLBAR,
+                LauncherPrefs.DRAWER_MODE,
+                LauncherPrefs.DRAWER_BG_OPACITY);
     }
 
     public SearchUiManager getSearchUiManager() {
@@ -507,7 +564,16 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         if (!mSearchTransitionController.isRunning() && goingToSearch == isSearching()) {
             return;
         }
-        mFastScroller.setVisibility(goingToSearch ? INVISIBLE : VISIBLE);
+        boolean showFast = !goingToSearch
+                && GraphiumLauncherHelper.isDrawerFastScrollbarEnabled(getContext())
+                && GraphiumLauncherHelper.getDrawerMode(getContext())
+                        == GraphiumLauncherHelper.DRAWER_MODE_VERTICAL;
+        mFastScroller.setVisibility(showFast ? VISIBLE : INVISIBLE);
+        if (mCategoryTabsBar != null) {
+            mCategoryTabsBar.setVisibility(
+                    !goingToSearch && GraphiumLauncherHelper.isDrawerCategoryTabsEnabled(getContext())
+                            ? VISIBLE : GONE);
+        }
         if (goingToSearch) {
             // Fade out the button to pause work apps.
             mWorkManager.onActivePageChanged(SEARCH);
@@ -885,7 +951,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 getCurrentPage(),
                 tabsHidden);
 
-        int padding = mHeader.getMaxTranslation();
+        int catBarHeight = (mCategoryTabsBar != null && mCategoryTabsBar.getVisibility() == VISIBLE)
+                ? (int) (50 * getResources().getDisplayMetrics().density)
+                : 0;
+        int padding = mHeader.getMaxTranslation() + catBarHeight;
         mAH.forEach(adapterHolder -> {
             adapterHolder.mPadding.top = padding;
             adapterHolder.applyPadding();
@@ -1620,7 +1689,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         final float bottomWithOffset = panel.getBottom() + bottomOffsetPx;
         // Draw full background panel if presenting on a sheet.
         int backgroundColor = getBackgroundColor();
-        float backgroundAlpha = Color.alpha(backgroundColor) / 255.0f;
+        float opacityScale = GraphiumLauncherHelper.getDrawerBgOpacity(getContext()) / 100f;
+        float backgroundAlpha = (Color.alpha(backgroundColor) / 255.0f) * opacityScale;
         mHeaderPaint.setColor(backgroundColor);
         mHeaderPaint.setAlpha((int) (backgroundAlpha * 255));
 
@@ -1813,6 +1883,16 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             mRecyclerView.bindFastScrollbar(mFastScroller, ALL_APPS_SCROLLER);
             mRecyclerView.setEdgeEffectFactory(createEdgeEffectFactory());
             mRecyclerView.setApps(mAppsList);
+            if (!isSearch() && mLayoutManager instanceof GridLayoutManager glm) {
+                boolean horizontal = GraphiumLauncherHelper.getDrawerMode(getContext())
+                        == GraphiumLauncherHelper.DRAWER_MODE_HORIZONTAL;
+                glm.setOrientation(horizontal ? RecyclerView.HORIZONTAL : RecyclerView.VERTICAL);
+                if (horizontal && mRecyclerView.getOnFlingListener() == null) {
+                    new PagerSnapHelper().attachToRecyclerView(mRecyclerView);
+                } else if (!horizontal) {
+                    mRecyclerView.setOnFlingListener(null);
+                }
+            }
             mRecyclerView.setLayoutManager(mLayoutManager);
             mRecyclerView.setAdapter(mAdapter);
             mRecyclerView.setHasFixedSize(true);

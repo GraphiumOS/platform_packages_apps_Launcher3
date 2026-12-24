@@ -30,7 +30,9 @@ import java.util.List;
  */
 public final class GfolderLayout {
 
-    public static final int MIN_SPAN = 2;
+    /** A folder is large from two cells on: 1x2, 2x1 or bigger. A single cell is a plain folder. */
+    public static final int MIN_SPAN = 1;
+    public static final int MIN_CELLS = 2;
     public static final int APPS_PER_PLACE = 4;
 
     /** A spot of the folder that an app is, or can be, drawn in. */
@@ -53,6 +55,10 @@ public final class GfolderLayout {
 
     public final RectF glass = new RectF();
     public final List<Slot> slots = new ArrayList<>();
+
+    public static boolean isLargeSpan(int spanX, int spanY) {
+        return spanX >= MIN_SPAN && spanY >= MIN_SPAN && spanX * spanY >= MIN_CELLS;
+    }
 
     public static int capacity(int spanX, int spanY) {
         return spanX * spanY * APPS_PER_PLACE;

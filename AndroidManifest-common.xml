@@ -217,6 +217,26 @@
             android:exported="false"
             android:autoRemoveFromRecents="true" />
 
+        <activity
+            android:name="com.android.launcher3.GraphiumAppLockActivity"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:exported="false"
+            android:excludeFromRecents="true" />
+
+        <activity
+            android:name="com.android.launcher3.GraphiumShelfActivity"
+            android:label="Graphium Shelf"
+            android:theme="@style/HomeSettings.Theme"
+            android:exported="false"
+            android:autoRemoveFromRecents="true" />
+
+        <activity
+            android:name="com.android.launcher3.GraphiumHiddenAppsActivity"
+            android:label="Hidden Apps"
+            android:theme="@style/HomeSettings.Theme"
+            android:exported="false"
+            android:autoRemoveFromRecents="true" />
+
         <provider
             android:name="com.android.launcher3.testing.TestInformationProvider"
             android:authorities="${applicationId}.TestInfo"

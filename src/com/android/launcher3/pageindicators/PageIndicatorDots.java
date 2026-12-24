@@ -57,6 +57,7 @@ import android.view.animation.OvershootInterpolator;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
+import com.android.launcher3.GraphiumLauncherHelper;
 import com.android.launcher3.Insettable;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
@@ -454,8 +455,23 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
             return;
         }
 
+        int indicatorStyle = GraphiumLauncherHelper.getPageIndicatorStyle(getContext());
+        if (indicatorStyle == GraphiumLauncherHelper.PAGE_INDICATOR_HIDDEN) {
+            return;
+        }
+
         if (mShouldAutoHide && mTotalScroll == 0) {
             mPaginationPaint.setAlpha(INVISIBLE_ALPHA);
+            return;
+        }
+
+        if (indicatorStyle == GraphiumLauncherHelper.PAGE_INDICATOR_LINE) {
+            drawLineIndicator(canvas);
+            return;
+        }
+
+        if (indicatorStyle == GraphiumLauncherHelper.PAGE_INDICATOR_PILL) {
+            drawPillIndicator(canvas);
             return;
         }
 
@@ -600,6 +616,51 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
     @VisibleForTesting
     int getNumPages() {
         return mNumPages;
+    }
+
+    private void drawLineIndicator(Canvas canvas) {
+        int savedAlpha = mPaginationPaint.getAlpha();
+        float trackWidth = Math.min(getWidth() * 0.45f, mNumPages * mCircleGap * 1.4f);
+        float startX = (getWidth() - trackWidth) / 2f;
+        float y = getHeight() / 2f;
+        float halfH = Math.max(2f, mDotRadius * 0.55f);
+
+        mPaginationPaint.setAlpha((int) (savedAlpha * DOT_ALPHA_FRACTION));
+        sTempRect.set(startX, y - halfH, startX + trackWidth, y + halfH);
+        canvas.drawRoundRect(sTempRect, halfH, halfH, mPaginationPaint);
+
+        float segWidth = trackWidth / mNumPages;
+        float pos = mIsRtl ? (mNumPages - mCurrentPosition - 1) : mCurrentPosition;
+        float activeLeft = startX + pos * segWidth;
+        mPaginationPaint.setAlpha(savedAlpha);
+        sTempRect.set(activeLeft, y - halfH, activeLeft + segWidth, y + halfH);
+        sLastActiveRect.set(sTempRect);
+        canvas.drawRoundRect(sTempRect, halfH, halfH, mPaginationPaint);
+    }
+
+    private void drawPillIndicator(Canvas canvas) {
+        int savedAlpha = mPaginationPaint.getAlpha();
+        float pillWidth = mDotRadius * 4.5f;
+        float dotDiameter = mDotRadius * 2f;
+        float gap = mCircleGap;
+        float totalWidth = (mNumPages - 1) * gap + pillWidth;
+        float x = (getWidth() - totalWidth) / 2f;
+        float y = getHeight() / 2f;
+        float pos = mIsRtl ? (mNumPages - mCurrentPosition - 1) : mCurrentPosition;
+
+        for (int i = 0; i < mNumPages; i++) {
+            float weight = Math.max(0f, 1f - Math.abs(pos - i));
+            float w = dotDiameter + (pillWidth - dotDiameter) * weight;
+            int itemAlpha = (int) (savedAlpha * (DOT_ALPHA_FRACTION + (1f - DOT_ALPHA_FRACTION) * weight));
+            mPaginationPaint.setAlpha(itemAlpha);
+            sTempRect.set(x, y - mDotRadius, x + w, y + mDotRadius);
+            if (weight > 0.5f) {
+                sLastActiveRect.set(sTempRect);
+            }
+            canvas.drawRoundRect(sTempRect, mDotRadius, mDotRadius, mPaginationPaint);
+            x += w + (gap - dotDiameter);
+        }
+        mPaginationPaint.setAlpha(savedAlpha);
     }
 
     @VisibleForTesting

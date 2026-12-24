@@ -30,6 +30,8 @@ import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCH
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_SPLIT_SELECTION_EXIT_INTERRUPTED;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_WORKSPACE_LONGPRESS;
 
+import android.content.Context;
+import android.content.Intent;
 import android.graphics.PointF;
 import android.graphics.Rect;
 import android.net.Uri;
@@ -48,8 +50,13 @@ import com.android.internal.R;
 import com.android.launcher3.AbstractFloatingView;
 import com.android.launcher3.CellLayout;
 import com.android.launcher3.DeviceProfile;
+import com.android.launcher3.GraphiumHiddenAppsActivity;
+import com.android.launcher3.GraphiumLauncherHelper;
+import com.android.launcher3.GraphiumShelfActivity;
 import com.android.launcher3.Launcher;
+import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.Workspace;
+import com.android.launcher3.settings.AdditionalSettingsActivity;
 import com.android.launcher3.dragndrop.DragLayer;
 import com.android.launcher3.logger.LauncherAtom;
 import com.android.launcher3.selection.BoxSelectionHelper;
@@ -119,6 +126,11 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
         }
 
         mGestureDetector.onTouchEvent(ev);
+
+        if (ev.getPointerCount() == 3
+                && ev.getActionMasked() == MotionEvent.ACTION_POINTER_DOWN) {
+            handleThreeFingerGesture();
+        }
 
         int action = ev.getActionMasked();
         if (action == ACTION_DOWN) {
@@ -254,18 +266,80 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
     }
 
     @Override
+    public boolean onFling(MotionEvent e1, MotionEvent e2, float velocityX, float velocityY) {
+        if (e1 == null || e2 == null || !mLauncher.isInState(NORMAL)) {
+            return false;
+        }
+        float dy = e2.getY() - e1.getY();
+        float dx = e2.getX() - e1.getX();
+        if (Math.abs(dy) <= Math.abs(dx) * 1.2f || Math.abs(dy) < mTouchSlop * 2f) {
+            return false;
+        }
+        Context ctx = mWorkspace.getContext();
+        if (dy > 0) {
+            int action = LauncherPrefs.get(ctx).get(LauncherPrefs.GESTURE_SWIPE_DOWN);
+            if (action == GraphiumLauncherHelper.GESTURE_ACTION_NOTIFICATIONS) {
+                GraphiumLauncherHelper.expandNotificationsPanel(ctx);
+                return true;
+            } else if (action == GraphiumLauncherHelper.GESTURE_ACTION_SEARCH) {
+                mLauncher.getStateManager().goToState(ALL_APPS);
+                mLauncher.getAppsView().getSearchUiManager().getEditText().requestFocus();
+                return true;
+            } else if (action == GraphiumLauncherHelper.GESTURE_ACTION_SHELF) {
+                if (LauncherPrefs.get(ctx).get(LauncherPrefs.SHELF_ENABLED)) {
+                    ctx.startActivity(new Intent(ctx, GraphiumShelfActivity.class)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    return true;
+                }
+            }
+        } else {
+            int action = LauncherPrefs.get(ctx).get(LauncherPrefs.GESTURE_SWIPE_UP);
+            if (action == GraphiumLauncherHelper.GESTURE_ACTION_DRAWER) {
+                mLauncher.getStateManager().goToState(ALL_APPS);
+                return true;
+            } else if (action == GraphiumLauncherHelper.GESTURE_ACTION_SEARCH) {
+                mLauncher.getStateManager().goToState(ALL_APPS);
+                mLauncher.getAppsView().getSearchUiManager().getEditText().requestFocus();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void handleThreeFingerGesture() {
+        Context ctx = mWorkspace.getContext();
+        int action = LauncherPrefs.get(ctx).get(LauncherPrefs.GESTURE_THREE_FINGER_SWIPE);
+        if (action == GraphiumLauncherHelper.GESTURE_THREE_LOCK) {
+            GraphiumLauncherHelper.lockScreen(ctx);
+        } else if (action == GraphiumLauncherHelper.GESTURE_THREE_CUSTOMISE) {
+            ctx.startActivity(new Intent(ctx, AdditionalSettingsActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } else if (action == GraphiumLauncherHelper.GESTURE_THREE_HIDDEN) {
+            ctx.startActivity(new Intent(ctx, GraphiumHiddenAppsActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        }
+    }
+
+    @Override
     public boolean onDoubleTapEvent(MotionEvent event) {
-        if (mSupportDoubleTapSleep
-                && event.getActionMasked() == ACTION_UP
+        if (event.getActionMasked() == ACTION_UP
                 && mLongPressState != STATE_PENDING_PARENT_INFORM
-                && mLongPressState != STATE_COMPLETED
-                && mPowerManager != null && doubleTapToSleep()
-                && mSettingsCache.getValue(DOUBLE_TAP_TO_SLEEP_URI)) {
-            mLauncher.onDoubleTapToSleep((int) event.getRawX(), (int) event.getRawY());
-            mPowerManager.goToSleep(SystemClock.uptimeMillis(),
-                    PowerManager.GO_TO_SLEEP_REASON_DOUBLE_TAP, 0);
-            cancelLongPress();
-            return true;
+                && mLongPressState != STATE_COMPLETED) {
+            Context ctx = mWorkspace.getContext();
+            if (mSupportDoubleTapSleep
+                    && mPowerManager != null && doubleTapToSleep()
+                    && mSettingsCache.getValue(DOUBLE_TAP_TO_SLEEP_URI)) {
+                mLauncher.onDoubleTapToSleep((int) event.getRawX(), (int) event.getRawY());
+                mPowerManager.goToSleep(SystemClock.uptimeMillis(),
+                        PowerManager.GO_TO_SLEEP_REASON_DOUBLE_TAP, 0);
+                cancelLongPress();
+                return true;
+            } else if (LauncherPrefs.get(ctx).get(LauncherPrefs.GESTURE_DOUBLE_TAP_LOCK)) {
+                if (GraphiumLauncherHelper.lockScreen(ctx)) {
+                    cancelLongPress();
+                    return true;
+                }
+            }
         }
         return false;
     }

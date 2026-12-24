@@ -61,6 +61,8 @@ import com.android.launcher3.BubbleTextView;
 import com.android.launcher3.CellLayout;
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.DeviceProfile.OnDeviceProfileChangeListener;
+import com.android.launcher3.GraphiumAppLockActivity;
+import com.android.launcher3.GraphiumLauncherHelper;
 import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.LauncherSettings;
 import com.android.launcher3.R;
@@ -464,6 +466,15 @@ public interface ActivityContext extends SavedStateRegistryOwner {
             View v, Intent intent, @Nullable ItemInfo item) {
         Preconditions.assertThreadOnExecutor(getUiExecutor());
         Context context = (Context) this;
+        String targetPkg = intent.getComponent() != null
+                ? intent.getComponent().getPackageName()
+                : intent.getPackage();
+        if (targetPkg != null
+                && !targetPkg.equals(context.getPackageName())
+                && GraphiumLauncherHelper.isAppLocked(context, targetPkg)) {
+            context.startActivity(GraphiumAppLockActivity.createUnlockIntent(context, intent));
+            return null;
+        }
         if (LauncherAppState.getInstance(context).isSafeModeEnabled()
                 && !new ApplicationInfoWrapper(context, intent).isSystem()) {
             Toast.makeText(context, R.string.safemode_shortcut_error, Toast.LENGTH_SHORT).show();

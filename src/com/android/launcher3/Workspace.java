@@ -1652,13 +1652,30 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         }
     }
 
+    @Override
+    protected boolean shouldWrapAround() {
+        return GraphiumLauncherHelper.isInfiniteScrollEnabled(getContext())
+                && !workspaceInModalState()
+                && !mIsSwitchingState
+                && !mDragController.isDragging();
+    }
+
     private void updatePageScrollValues() {
         int screenCenter = getScrollX() + getMeasuredWidth() / 2;
+        int transitionEffect = GraphiumLauncherHelper.getPageTransitionEffect(getContext());
+        boolean applyTransition = !workspaceInModalState()
+                && !mIsSwitchingState
+                && !mDragController.isDragging();
         for (int i = 0; i < getChildCount(); i++) {
             CellLayout child = (CellLayout) getChildAt(i);
             if (child != null) {
                 float scrollProgress = getScrollProgress(screenCenter, child, i);
                 child.setScrollProgress(scrollProgress);
+                if (applyTransition) {
+                    ColorOsPageTransformer.applyTransform(child, scrollProgress, transitionEffect);
+                } else {
+                    ColorOsPageTransformer.resetTransform(child);
+                }
             }
         }
     }
